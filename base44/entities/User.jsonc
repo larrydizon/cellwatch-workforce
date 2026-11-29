@@ -4,14 +4,7 @@
   "properties": {
     "organization_id": {
       "type": "string",
-      "description": "The organization this user belongs to. Locked: only a server command can set it, after verifying the person was invited.",
-      "rls": {
-        "update": {
-          "user_condition": {
-            "collaborator_role": "editor"
-          }
-        }
-      }
+      "description": "The organization this user belongs to. Only a server command sets it, after verifying the person was invited (see the Protect User Membership before-action workflow)."
     },
     "phone": {
       "type": "string",
@@ -42,14 +35,7 @@
     },
     "user_level": {
       "type": "string",
-      "description": "The organization's user level assigned to this employee. Locked: administrators set it from the employee editor, never the employee themselves.",
-      "rls": {
-        "update": {
-          "user_condition": {
-            "collaborator_role": "editor"
-          }
-        }
-      }
+      "description": "The organization's user level assigned to this employee. Administrators set it from the employee editor; the employee cannot change it themselves."
     },
     "ird_number": {
       "type": "string",

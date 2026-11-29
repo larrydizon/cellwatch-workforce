@@ -22,6 +22,33 @@ function sanitize(value: any, allowed: Set<string>) {
   return output;
 }
 
+function listItems(value: any): any[] {
+  return Array.isArray(value) ? value : value?.items || [];
+}
+
+const sameEmail = (value: any, email: string) => String(value || '').toLowerCase() === email;
+
+// A person belongs to a company when they were invited to it: an outstanding
+// invitation, a recorded membership, or a directory entry an administrator
+// added. Newest company first when someone appears more than once.
+async function findInvitedOrganization(svc: any, email: string) {
+  const organizations = listItems(await svc.entities.Organization.list('-created_date', 500));
+  const invited = organizations.find((item: any) =>
+    (item.pending_invites || []).some((invite: any) => sameEmail(invite?.email, email))
+  );
+  if (invited) return invited;
+  const member = organizations.find((item: any) =>
+    (item.member_emails || []).some((value: any) => sameEmail(value, email))
+  );
+  if (member) return member;
+  const records = listItems(await svc.entities.Employee.filter({ email }, '-created_date', 5));
+  const record = records.find((item: any) => item?.organization_id);
+  if (!record) return null;
+  const known = organizations.find((item: any) => item.id === record.organization_id);
+  if (known) return known;
+  return await svc.entities.Organization.get(record.organization_id).catch(() => null);
+}
+
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
@@ -32,14 +59,13 @@ export default async function (req: Request): Promise<Response> {
 
     if (body.action === 'claim_invite') {
       if (user.organization_id) return Response.json({ error: 'User already has a workspace' }, { status: 409 });
-      const matches: any = await svc.entities.Organization.filter({ member_emails: user.email }, { limit: 10 });
-      const organizations = Array.isArray(matches) ? matches : matches?.items || [];
-      const organization = organizations.find((item: any) =>
-        (item.member_emails || []).some((email: string) => email.toLowerCase() === user.email.toLowerCase())
-      );
-      if (!organization) return Response.json({ error: 'No invitation found' }, { status: 404 });
+      const email = String(user.email).toLowerCase();
+      const organization: any = await findInvitedOrganization(svc, email);
+      // No invitation anywhere: this is a genuine new subscriber, and the
+      // caller may create a workspace of their own.
+      if (!organization) return Response.json({ organization: null });
       const invite = (organization.pending_invites || []).find(
-        (item: any) => item.email?.toLowerCase() === user.email.toLowerCase(),
+        (item: any) => sameEmail(item?.email, email),
       ) || null;
       // Membership is granted here, by the server, only for an organization the
       // user was actually invited to. The field is locked on the user record, so
@@ -72,6 +98,15 @@ export default async function (req: Request): Promise<Response> {
 
     if (body.action === 'create_workspace') {
       if (user.organization_id) return Response.json({ error: 'User already has a workspace' }, { status: 409 });
+      // An invited employee joins the company that invited them. They can never
+      // start a second company from the same sign-up.
+      const invitedTo: any = await findInvitedOrganization(svc, String(user.email).toLowerCase());
+      if (invitedTo) {
+        return Response.json({
+          error: `You have already been invited to ${invitedTo.name || 'an existing company'}. Sign in again to join it.`,
+          organization: { id: invitedTo.id, name: invitedTo.name },
+        }, { status: 409 });
+      }
       const name = String(body.name || '').trim().slice(0, 120);
       if (!name) return Response.json({ error: 'Organization name is required' }, { status: 400 });
       // The plan chosen on the public pricing page carries through sign-up: the

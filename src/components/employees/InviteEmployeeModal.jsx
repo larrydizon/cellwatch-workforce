@@ -88,15 +88,20 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
         user_level: form.user_level,
       });
 
-      if (!existing) {
-        // Keep the details on the organization so they're applied when they accept
-        const org = await base44.entities.Organization.get(organizationId);
-        const pending = (org.pending_invites || []).filter(p => p.email?.toLowerCase() !== email);
-        await runOrganizationCommand('update', { changes: {
-          member_emails: [...new Set([...(org.member_emails || []), email])],
-          pending_invites: [...pending, { email, full_name: form.full_name, role: appRole, user_level: form.user_level, ...details }],
-        } });
-      }
+      // Record the invitation on the organization every time, so this person is
+      // linked to this company when they sign in and is never asked to create one.
+      const org = await base44.entities.Organization.get(organizationId);
+      const pending = (org.pending_invites || []).filter(p => p.email?.toLowerCase() !== email);
+      await runOrganizationCommand('update', { changes: {
+        member_emails: [...new Set([...(org.member_emails || []), email])],
+        pending_invites: [...pending, {
+          email,
+          full_name: form.full_name || existing?.full_name || '',
+          role: appRole,
+          user_level: form.user_level,
+          ...details,
+        }],
+      } });
 
       // Send the login invite last
       let inviteSent = true;

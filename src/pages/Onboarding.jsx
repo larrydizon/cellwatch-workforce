@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
-import { Briefcase, Upload } from 'lucide-react';
+import { AlertTriangle, Briefcase, Upload } from 'lucide-react';
 import { syncEmployeeRecord } from '@/lib/employeeDirectory';
 import { runOrganizationCommand } from '@/lib/organizations';
 import { PLANS } from '@/lib/plans';
@@ -18,6 +18,9 @@ export default function Onboarding() {
   const [orgName, setOrgName] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  // Set when an invitation could not be confirmed. An invited person is never
+  // offered company creation, so this shows a retry instead of that form.
+  const [claimError, setClaimError] = useState('');
 
   // Step two: the company identity, shown right after the workspace is created.
   const [org, setOrg] = useState(null);
@@ -33,25 +36,33 @@ export default function Onboarding() {
     || 'free';
   const selectedPlanName = (PLANS.find(p => p.key === selectedPlan) || PLANS[0]).name;
 
-  useEffect(() => {
-    base44.auth.me().then(async u => {
-      setUser(u);
-      if (u?.organization_id) { navigate('/dashboard', { replace: true }); return; }
-      // If the user was invited to an organization, join it instead of creating a new one
-      try {
-        const response = await base44.functions.invoke('organizationCommand', { action: 'claim_invite' });
-        const invitedOrg = response?.data?.organization;
-        if (invitedOrg?.id) {
-          // Membership, and the details the admin entered when they were added,
-          // were applied server-side when the invitation was claimed.
-          await syncEmployeeRecord(await base44.auth.me(), invitedOrg.id);
-          navigate('/dashboard', { replace: true });
-          return;
-        }
-      } catch (e) {
-        // fall through to workspace creation
+  // An invited person joins the company that invited them. Only somebody with no
+  // invitation at all is shown the create-a-workspace step.
+  const joinInvitedCompany = async () => {
+    setClaimError('');
+    setLoading(true);
+    try {
+      const response = await base44.functions.invoke('organizationCommand', { action: 'claim_invite' });
+      const invitedOrg = response?.data?.organization;
+      if (invitedOrg?.id) {
+        // Membership, and the details the admin entered when they were added,
+        // were applied server-side when the invitation was claimed.
+        await syncEmployeeRecord(await base44.auth.me(), invitedOrg.id);
+        navigate('/dashboard', { replace: true });
+        return;
       }
       setLoading(false);
+    } catch (e) {
+      setClaimError('Your company membership could not be confirmed just now.');
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    base44.auth.me().then(u => {
+      setUser(u);
+      if (u?.organization_id) { navigate('/dashboard', { replace: true }); return; }
+      joinInvitedCompany();
     }).catch(() => {
       base44.auth.redirectToLogin();
     });
@@ -70,7 +81,7 @@ export default function Onboarding() {
       setLogo(created.logo || '');
       setSubmitting(false);
     } catch (e) {
-      toast.error('Failed to create organization');
+      toast.error(e?.response?.data?.error || 'Failed to create organization');
       setSubmitting(false);
     }
   };
@@ -119,14 +130,38 @@ export default function Onboarding() {
             <Briefcase className="h-5 w-5 text-primary-foreground" />
           </div>
           <div>
-            <p className="font-bold text-lg">{org ? 'Set up your company' : 'Create your workspace'}</p>
-            <p className="text-xs text-muted-foreground uppercase tracking-widest">
-              {org ? 'Step 2 of 2' : 'Step 1 of 2'}
+            <p className="font-bold text-lg">
+              {claimError ? 'Company membership' : org ? 'Set up your company' : 'Create your workspace'}
             </p>
+            {!claimError && (
+              <p className="text-xs text-muted-foreground uppercase tracking-widest">
+                {org ? 'Step 2 of 2' : 'Step 1 of 2'}
+              </p>
+            )}
           </div>
         </div>
 
-        {!org ? (
+        {claimError ? (
+          <div className="bg-card rounded-2xl border border-border p-6 space-y-4 text-center">
+            <div className="h-12 w-12 rounded-full bg-destructive/10 flex items-center justify-center mx-auto">
+              <AlertTriangle className="h-6 w-6 text-destructive" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold">We couldn't confirm your membership</h1>
+              <p className="text-sm text-muted-foreground mt-1">
+                {claimError} If your company invited you, ask your administrator to send the
+                invitation again, then sign in with the email address they used.
+              </p>
+            </div>
+            <Button onClick={joinInvitedCompany} className="w-full h-11">Try again</Button>
+            <button
+              onClick={() => base44.auth.logout()}
+              className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Sign out
+            </button>
+          </div>
+        ) : !org ? (
           <div className="bg-card rounded-2xl border border-border p-6 space-y-5">
             <div className="text-center">
               <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">

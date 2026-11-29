@@ -1,0 +1,125 @@
+{
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "protect_user_membership",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "route": {
+          "switch": [
+            {
+              "when": "${ .trigger.data.service_role == true }",
+              "then": "allow_server",
+              "x-base44": {
+                "title": "Server command"
+              }
+            },
+            {
+              "when": "${ (.trigger.data.proposed.organization_id // \"\") != (.trigger.data.existing.organization_id // \"\") }",
+              "then": "deny_membership",
+              "x-base44": {
+                "title": "Company membership changed"
+              }
+            },
+            {
+              "when": "${ (.trigger.data.proposed.user_level // \"\") != (.trigger.data.existing.user_level // \"\") }",
+              "then": "deny_level",
+              "x-base44": {
+                "title": "Access level changed"
+              }
+            },
+            {
+              "when": "${ true }",
+              "then": "allow_self"
+            }
+          ],
+          "x-base44": {
+            "title": "Check who is writing",
+            "description": "Server commands and ordinary profile edits pass"
+          }
+        }
+      },
+      {
+        "allow_server": {
+          "call": "calculate_field",
+          "with": {
+            "field": "response",
+            "value": {
+              "allow": true
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Allow server command"
+          }
+        }
+      },
+      {
+        "deny_membership": {
+          "call": "calculate_field",
+          "with": {
+            "field": "response",
+            "value": {
+              "allow": false,
+              "reason": "Your company membership is managed by your workspace administrator.",
+              "field_errors": {
+                "organization_id": "Your company membership is managed by your workspace administrator."
+              }
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Block company change"
+          }
+        }
+      },
+      {
+        "deny_level": {
+          "call": "calculate_field",
+          "with": {
+            "field": "response",
+            "value": {
+              "allow": false,
+              "reason": "Only an administrator can change your access level.",
+              "field_errors": {
+                "user_level": "Only an administrator can change your access level."
+              }
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Block access level change"
+          }
+        }
+      },
+      {
+        "allow_self": {
+          "call": "calculate_field",
+          "with": {
+            "field": "response",
+            "value": {
+              "allow": true
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Allow profile edit"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Stops anyone changing their own company membership or access level. Only server commands (which verify the invitation first) may set them.",
+  "name": "Protect User Membership",
+  "trigger": {
+    "condition": "${ .trigger.data.entity_name == \"User\" }",
+    "config": {
+      "trigger_type": "hook",
+      "events": [],
+      "hook_type": "entity_before_write"
+    }
+  }
+}
