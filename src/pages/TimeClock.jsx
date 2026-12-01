@@ -35,6 +35,7 @@ export default function TimeClock() {
   const jobRequired = settings.require_job_clockin !== false;
   const [currentTime, setCurrentTime] = useState(moment());
   const [selectedJob, setSelectedJob] = useState('');
+  const [jobPickerOpen, setJobPickerOpen] = useState(false);
   const [location, setLocation] = useState(null);
   const [showPreStartForms, setShowPreStartForms] = useState(false);
   const [showSafetyForms, setShowSafetyForms] = useState(false);
@@ -186,6 +187,7 @@ export default function TimeClock() {
   const clockInMutation = useMutation({
     mutationFn: async (/** @type {any} */ point) => {
       const job = jobs.find(j => j.id === selectedJob);
+      if (jobRequired && !job) throw new Error('Select the job you are working on first');
       return runTimeEntryCommand('clock_in', {
         job_id: selectedJob || undefined,
         job_title: job?.title || undefined,
@@ -201,6 +203,7 @@ export default function TimeClock() {
       // clock is already running, so nothing about pay waits on the form.
       if (safetyForms.length > 0) setShowSafetyForms(true);
     },
+    onError: (error) => toast.error(error.message || 'Could not clock in. Please try again.'),
   });
 
   const clockOutMutation = useMutation({
@@ -243,8 +246,9 @@ export default function TimeClock() {
   });
 
   const handleClockInClick = async () => {
-    if (jobRequired && !selectedJob) {
-      toast.error('Select the job you are working on first');
+    if (jobRequired && !jobs.some(job => job.id === selectedJob)) {
+      setJobPickerOpen(true);
+      toast.error(jobs.length ? 'Select the job you are working on first' : 'No jobs are available. Ask your admin to assign a job before clocking in.');
       return;
     }
     let point = location;
@@ -374,7 +378,7 @@ export default function TimeClock() {
       {!activeEntry && (
         <div className="space-y-2">
           <Label>Select Job {jobRequired ? '*' : '(optional)'}</Label>
-          <Select value={selectedJob} onValueChange={setSelectedJob}>
+          <Select value={selectedJob} onValueChange={setSelectedJob} open={jobPickerOpen} onOpenChange={setJobPickerOpen}>
             <SelectTrigger>
               <SelectValue placeholder="Choose the job you're on..." />
             </SelectTrigger>
