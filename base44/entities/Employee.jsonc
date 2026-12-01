@@ -133,6 +133,18 @@
     "full_name"
   ],
   "rls": {
+    "create": {
+      "$and": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
     "read": {
       "$and": [
         {
@@ -147,35 +159,34 @@
               "user_condition": {
                 "role": "admin"
               }
-            },
-            {
-              "user_condition": {
-                "role": "operations_manager"
-              }
-            },
-            {
-              "user_condition": {
-                "role": "supervisor"
-              }
             }
           ]
         }
       ]
     },
-    "create": {
-      "user_condition": {
-        "collaborator_role": "editor"
-      }
-    },
     "update": {
-      "user_condition": {
-        "collaborator_role": "editor"
-      }
+      "$and": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
     },
     "delete": {
-      "user_condition": {
-        "collaborator_role": "editor"
-      }
+      "$and": [
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
     }
   }
 }
