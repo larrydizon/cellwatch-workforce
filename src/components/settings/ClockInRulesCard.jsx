@@ -85,7 +85,7 @@ export default function ClockInRulesCard({ orgId, settings, canEdit, actorEmail 
           <div>
             <Label>Require a job before clock-in</Label>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Always required. Employees can choose any workspace job. Assigned jobs are marked in the dropdown.
+              Always required. All workspace jobs are listed, with assigned jobs marked in the dropdown.
             </p>
           </div>
           <span className="text-sm font-medium">Required</span>
