@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch';
 import { MapPin, Users, Clock, Briefcase, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { useOutletContext } from 'react-router-dom';
+import JobArrivalSettings from '@/components/jobs/JobArrivalSettings';
 
 export default function JobDetailModal({ job, open, onOpenChange, canAssign }) {
   const { user } = /** @type {{ user: any }} */ (useOutletContext());
@@ -124,6 +125,8 @@ export default function JobDetailModal({ job, open, onOpenChange, canAssign }) {
             </div>
           </div>
         )}
+
+        {canAssign && <JobArrivalSettings key={job.id} job={job} />}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
