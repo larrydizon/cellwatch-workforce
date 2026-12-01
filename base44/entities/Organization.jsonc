@@ -130,6 +130,20 @@
     "settings": {
       "type": "object",
       "description": "Organization operational settings: capture_gps, overtime_alerts, email_notifications, daily_report_default, late_clockin_alerts, missed_clockout_alerts, tracking_interval_ms, presence_checks_enabled, presence_camera, presence_location, presence_device, presence_interval_ms"
+    },
+    "is_archived": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the workspace has been archived. Archived workspaces keep every record and can be restored."
+    },
+    "archived_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the workspace was archived"
+    },
+    "archived_by": {
+      "type": "string",
+      "description": "Email of the platform owner who archived the workspace"
     }
   },
   "required": [

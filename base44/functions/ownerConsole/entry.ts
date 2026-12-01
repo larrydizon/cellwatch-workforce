@@ -98,6 +98,8 @@ function escapeRegex(value: string): string {
 // Filtering happens in the database, not over the loaded page.
 function buildQuery(filter: string, search: string) {
   const query: any = {};
+  // Archived workspaces are retained but hidden from every normal view.
+  query.is_archived = filter === 'archived' ? true : { $ne: true };
   if (filter === 'ending_soon') {
     query.plan_status = 'trial';
     query.trial_ends_at = { $lte: new Date(Date.now() + TRIAL_SOON_DAYS * DAY_MS).toISOString() };
@@ -133,7 +135,43 @@ function tenantView(organization: any, seatsUsed: number) {
     seats_over: seatLimit !== null && seatsUsed > seatLimit,
     member_count: (organization.member_emails || []).length,
     created_date: organization.created_date || null,
+    is_archived: !!organization.is_archived,
+    archived_at: organization.archived_at || null,
+    archived_by: organization.archived_by || '',
   };
+}
+
+function sumField(rows: any[], key: string): number {
+  return (rows || []).reduce((total, row) => total + (Number(row?.[key]) || 0), 0);
+}
+
+// Live subscription state straight from Stripe, so the console shows the truth
+// even when a webhook has not landed yet.
+async function stripeSubscription(subscriptionId: string) {
+  if (!subscriptionId) return null;
+  const key = Deno.env.get('STRIPE_SECRET_KEY');
+  if (!key) return null;
+  try {
+    const response = await fetch(`https://api.stripe.com/v1/subscriptions/${subscriptionId}`, {
+      headers: { Authorization: `Bearer ${key}`, 'Stripe-Version': '2025-10-29.clover' },
+    });
+    if (!response.ok) return null;
+    const data: any = await response.json();
+    const item = data?.items?.data?.[0];
+    return {
+      id: data.id,
+      status: data.status,
+      amount: item?.price?.unit_amount ?? null,
+      currency: item?.price?.currency || null,
+      interval: item?.price?.recurring?.interval || null,
+      quantity: item?.quantity ?? null,
+      current_period_end: data.current_period_end ? new Date(data.current_period_end * 1000).toISOString() : null,
+      cancel_at_period_end: !!data.cancel_at_period_end,
+      canceled_at: data.canceled_at ? new Date(data.canceled_at * 1000).toISOString() : null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export default async function (req: Request): Promise<Response> {
@@ -447,6 +485,110 @@ export default async function (req: Request): Promise<Response> {
       }
 
       return Response.json({ user: userView(updated, orgMap) });
+    }
+
+    if (action === 'archive_workspace' || action === 'restore_workspace') {
+      const organizationId = String(body.organization_id || '');
+      if (!organizationId) return Response.json({ error: 'organization_id is required' }, { status: 400 });
+      const existing: any = await svc.entities.Organization.get(organizationId).catch(() => null);
+      if (!existing) return Response.json({ error: 'Workspace not found' }, { status: 404 });
+      const archiving = action === 'archive_workspace';
+      const updated = await svc.entities.Organization.update(organizationId, {
+        is_archived: archiving,
+        archived_at: archiving ? new Date().toISOString() : '',
+        archived_by: archiving ? (user.email || '') : '',
+      });
+      return Response.json({ organization: updated, archived: archiving });
+    }
+
+    if (action === 'workspace_detail') {
+      const organizationId = String(body.organization_id || '');
+      if (!organizationId) return Response.json({ error: 'organization_id is required' }, { status: 400 });
+      const organization: any = await svc.entities.Organization.get(organizationId).catch(() => null);
+      if (!organization) return Response.json({ error: 'Workspace not found' }, { status: 404 });
+
+      const [users, employees, jobStatus, recentJobs, recentShifts, hours, formCount, pendingLeave] = await Promise.all([
+        svc.entities.User.filter({ organization_id: organizationId }, '-created_date', 200).catch(() => []),
+        svc.entities.Employee.filter({ organization_id: organizationId }, 'full_name', 200).catch(() => []),
+        svc.entities.Job.aggregate({ query: { organization_id: organizationId }, groupBy: 'status' }).catch(() => ({ rows: [] })),
+        svc.entities.Job.filter({ organization_id: organizationId }, '-created_date', 12).catch(() => []),
+        svc.entities.TimeEntry.filter({ organization_id: organizationId }, '-clock_in', 12).catch(() => []),
+        svc.entities.TimeEntry.aggregate({ query: { organization_id: organizationId }, sum: ['total_hours'] }).catch(() => ({ rows: [] })),
+        svc.entities.FormTemplate.count({ organization_id: organizationId }).catch(() => 0),
+        svc.entities.LeaveRequest.count({ organization_id: organizationId, status: 'pending' }).catch(() => 0),
+      ]);
+
+      const staff = listItems(employees);
+      const accounts = listItems(users);
+      const known = new Set(accounts.map((row: any) => normalizeEmail(row.email)));
+      const invited = (organization.pending_invites || [])
+        .map((invite: any) => normalizeEmail(invite?.email))
+        .filter((email: string) => email && !known.has(email));
+
+      const subscription = await stripeSubscription(String(organization.stripe_subscription_id || ''));
+
+      return Response.json({
+        workspace: {
+          ...tenantView(organization, staff.length),
+          description: organization.description || '',
+          legal_name: organization.legal_name || '',
+          business_id: organization.business_id || '',
+          industry: organization.industry || '',
+          phone: organization.phone || '',
+          email: organization.email || '',
+          website: organization.website || '',
+          address: organization.address || '',
+          timezone: organization.timezone || '',
+          logo: organization.logo || '',
+          stripe_customer_id: organization.stripe_customer_id || '',
+          stripe_subscription_id: organization.stripe_subscription_id || '',
+          has_billing_account: !!organization.stripe_customer_id,
+        },
+        subscription,
+        people: {
+          total: staff.length + invited.length,
+          accounts: accounts.length,
+          invited: invited.length,
+          admins: staff.filter((row: any) => row.role === 'admin').length,
+          members: staff.slice(0, 60).map((row: any) => ({
+            id: row.id,
+            email: row.email || '',
+            full_name: row.full_name || row.email || '',
+            role: row.role || 'user',
+            job_title: row.job_title || '',
+            user_level: row.user_level || '',
+          })),
+        },
+        jobs: {
+          total: (jobStatus?.rows || []).reduce((sum: number, row: any) => sum + (Number(row.count) || 0), 0),
+          by_status: (jobStatus?.rows || []).map((row: any) => ({ status: row.status || 'unknown', count: Number(row.count) || 0 })),
+          recent: listItems(recentJobs).map((row: any) => ({
+            id: row.id,
+            job_number: row.job_number || '',
+            title: row.title || '',
+            client_name: row.client_name || '',
+            status: row.status || '',
+            priority: row.priority || '',
+            created_date: row.created_date || null,
+          })),
+        },
+        shifts: {
+          total_hours: Math.round(sumField(hours?.rows || [], 'sum_total_hours') * 10) / 10,
+          recent: listItems(recentShifts).map((row: any) => ({
+            id: row.id,
+            employee_name: row.employee_name || row.employee_email || '',
+            job_title: row.job_title || '',
+            clock_in: row.clock_in || null,
+            clock_out: row.clock_out || null,
+            total_hours: row.total_hours ?? null,
+            status: row.status || '',
+          })),
+        },
+        counts: {
+          forms: formCount || 0,
+          pending_leave: pendingLeave || 0,
+        },
+      });
     }
 
     const filter = String(body.filter || 'all');

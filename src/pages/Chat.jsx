@@ -8,7 +8,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { Plus, Send, MessageSquare, Users } from 'lucide-react';
+import { Plus, Send, MessageSquare, Users, Megaphone } from 'lucide-react';
+import BroadcastModal from '@/components/messaging/BroadcastModal';
 import moment from 'moment';
 import { cn } from '@/lib/utils';
 import { listDirectoryMembers } from '@/lib/employeeDirectory';
@@ -18,6 +19,7 @@ export default function Chat() {
   const [activeConvo, setActiveConvo] = useState(null);
   const [msgText, setMsgText] = useState('');
   const [newChatOpen, setNewChatOpen] = useState(false);
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [newChatUser, setNewChatUser] = useState('');
   const messagesEndRef = useRef(null);
   const queryClient = useQueryClient();
@@ -103,11 +105,18 @@ export default function Chat() {
         "w-full md:w-80 border-r border-border flex flex-col",
         activeConvo ? "hidden md:flex" : "flex"
       )}>
-        <div className="p-4 border-b border-border flex items-center justify-between">
+        <div className="p-4 border-b border-border flex items-center justify-between gap-1">
           <h2 className="font-semibold">Messages</h2>
-          <Button size="icon" variant="ghost" onClick={() => setNewChatOpen(true)}>
-            <Plus className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-1">
+            {user?.role === 'admin' && (
+              <Button size="icon" variant="ghost" title="Message the whole team" onClick={() => setBroadcastOpen(true)}>
+                <Megaphone className="h-4 w-4" />
+              </Button>
+            )}
+            <Button size="icon" variant="ghost" onClick={() => setNewChatOpen(true)}>
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
         <ScrollArea className="flex-1">
           <div className="p-2 space-y-1">
@@ -243,6 +252,8 @@ export default function Chat() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <BroadcastModal open={broadcastOpen} onOpenChange={setBroadcastOpen} user={user} />
     </div>
   );
 }

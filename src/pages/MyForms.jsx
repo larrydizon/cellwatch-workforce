@@ -4,7 +4,8 @@ import { base44 } from '@/api/base44Client';
 import { useOutletContext } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ClipboardList, CheckCircle2, Award, Calendar, ChevronRight, Plus } from 'lucide-react';
+import { ClipboardList, CheckCircle2, Award, Calendar, ChevronRight, Plus, Search } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 import moment from 'moment';
 import { toast } from 'sonner';
 import CompleteFormModal from '@/components/forms/CompleteFormModal';
@@ -20,6 +21,7 @@ export default function MyForms() {
   const { user } = useOutletContext();
   const isAdmin = ['admin', 'operations_manager', 'supervisor'].includes(user?.role);
   const [tab, setTab] = useState('assigned');
+  const [term, setTerm] = useState('');
   const [completing, setCompleting] = useState(null);
   const [trainingModalOpen, setTrainingModalOpen] = useState(false);
   const [editingTraining, setEditingTraining] = useState(null);
@@ -49,6 +51,14 @@ export default function MyForms() {
 
   const pendingAssignments = myAssignments.filter(a => a.status === 'pending');
   const completedAssignments = myAssignments.filter(a => a.status === 'completed');
+
+  // Search narrows whatever tab is open, without another round trip.
+  const query = term.trim().toLowerCase();
+  const matches = (text) => !query || String(text || '').toLowerCase().includes(query);
+  const visiblePending = pendingAssignments.filter(a => matches(`${a.form_title} ${a.form_type || ''}`));
+  const visibleCompletedAssignments = completedAssignments.filter(a => matches(a.form_title));
+  const visibleSubmissions = mySubmissions.filter(s => matches(`${s.form_title} ${s.form_type || ''}`));
+  const visibleTrainings = myTrainings.filter(t => matches(`${t.title} ${t.issuer || ''} ${t.type || ''}`));
 
   const handleComplete = (assignment) => {
     const form = allForms.find(f => f.id === assignment.form_template_id);
@@ -90,12 +100,22 @@ export default function MyForms() {
         ))}
       </div>
 
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          className="pl-9 h-9"
+          placeholder="Search forms, certificates and training"
+          value={term}
+          onChange={(event) => setTerm(event.target.value)}
+        />
+      </div>
+
       {tab === 'assigned' && (
         <div className="space-y-3">
-          {pendingAssignments.length === 0 ? (
-            <EmptyState icon={ClipboardList} title="No pending forms" subtitle="You're all caught up" />
+          {visiblePending.length === 0 ? (
+            <EmptyState icon={ClipboardList} title="No pending forms" subtitle={query ? 'Nothing matches that search' : "You're all caught up"} />
           ) : (
-            pendingAssignments.map(a => {
+            visiblePending.map(a => {
               const isOverdue = a.due_date && moment(a.due_date).isBefore(moment(), 'day');
               const isDueToday = a.due_date && moment(a.due_date).isSame(moment(), 'day');
               return (
@@ -124,10 +144,10 @@ export default function MyForms() {
               );
             })
           )}
-          {completedAssignments.length > 0 && (
+          {visibleCompletedAssignments.length > 0 && (
             <div className="pt-4">
               <p className="text-sm font-medium text-muted-foreground mb-3">Completed Assignments</p>
-              {completedAssignments.map(a => (
+              {visibleCompletedAssignments.map(a => (
                 <div key={a.id} className="bg-card rounded-xl border border-border p-4 flex items-center gap-3 mb-2">
                   <CheckCircle2 className="h-5 w-5 text-success flex-shrink-0" />
                   <div className="flex-1 min-w-0">
@@ -143,10 +163,10 @@ export default function MyForms() {
 
       {tab === 'completed' && (
         <div className="space-y-3">
-          {mySubmissions.length === 0 ? (
-            <EmptyState icon={CheckCircle2} title="No completed forms yet" subtitle="Your submitted forms will appear here" />
+          {visibleSubmissions.length === 0 ? (
+            <EmptyState icon={CheckCircle2} title="No completed forms yet" subtitle={query ? 'Nothing matches that search' : 'Your submitted forms will appear here'} />
           ) : (
-            mySubmissions.map(s => (
+            visibleSubmissions.map(s => (
               <div key={s.id} className="bg-card rounded-xl border border-border p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1 min-w-0">
@@ -171,10 +191,10 @@ export default function MyForms() {
               <Plus className="h-3.5 w-3.5" /> Add
             </Button>
           </div>
-          {myTrainings.length === 0 ? (
-            <EmptyState icon={Award} title="No records yet" subtitle="Add a certificate or training to keep track" />
+          {visibleTrainings.length === 0 ? (
+            <EmptyState icon={Award} title="No records yet" subtitle={query ? 'Nothing matches that search' : 'Add a certificate or training to keep track'} />
           ) : (
-            myTrainings.map(t => {
+            visibleTrainings.map(t => {
               const isExpired = t.expiry_date && moment(t.expiry_date).isBefore(moment(), 'day');
               const expiringSoon = t.expiry_date && !isExpired && moment(t.expiry_date).isBefore(moment().add(30, 'days'), 'day');
               return (

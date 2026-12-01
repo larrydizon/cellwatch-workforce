@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Briefcase, Clock, UmbrellaOff, MessageSquare, CreditCard, ScrollText, Settings as SettingsIcon, MapPin } from 'lucide-react';
+import { LayoutDashboard, Briefcase, Clock, UmbrellaOff, MessageSquare, CreditCard, ScrollText, Settings as SettingsIcon, MapPin, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const employeeItems = [
@@ -15,6 +15,7 @@ const employeeItems = [
 // Admins land on the operational command floor, so their thumb bar reflects it.
 const adminItems = [
   { label: 'Overview', icon: LayoutDashboard, path: '/dashboard' },
+  { label: 'Assistant', icon: Sparkles, path: '/assistant' },
   { label: 'Billing', icon: CreditCard, path: '/billing' },
   { label: 'Audit', icon: ScrollText, path: '/audit-log' },
   { label: 'Settings', icon: SettingsIcon, path: '/settings' },

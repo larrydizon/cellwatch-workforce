@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Calendar, Briefcase, Clock,
   FileText, MessageSquare, Settings, ChevronLeft, ChevronRight,
-  ClipboardList, Bell, UmbrellaOff, LayoutGrid, CreditCard, DollarSign, User as UserIcon, ClipboardCheck, ScrollText, MapPin, Building2
+  ClipboardList, Bell, UmbrellaOff, LayoutGrid, CreditCard, DollarSign, User as UserIcon, ClipboardCheck, ScrollText, MapPin, Building2, Sparkles
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import CompanyLogo from './CompanyLogo';
@@ -11,6 +11,7 @@ import CompanyLogo from './CompanyLogo';
 const navItems = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
   { label: 'Admin View', icon: LayoutGrid, path: '/admin-overview', adminOnly: true },
+  { label: 'AI Assistant', icon: Sparkles, path: '/assistant', opsOnly: true },
   { label: 'Employees', icon: Users, path: '/employees', ownerOnly: true },
   { label: 'My Profile', icon: UserIcon, path: '/profile' },
   { label: 'Schedule', icon: Calendar, path: '/schedule' },
@@ -34,6 +35,7 @@ const navItems = [
 export default function Sidebar({ collapsed, onToggle, user, isAdmin, org }) {
   const location = useLocation();
   const hasAdminAccess = ['admin', 'operations_manager', 'supervisor'].includes(user?.role);
+  const hasCompanyControl = ['admin', 'operations_manager'].includes(user?.role);
 
   return (
     <aside
@@ -63,7 +65,7 @@ export default function Sidebar({ collapsed, onToggle, user, isAdmin, org }) {
       {/* Nav */}
       <nav className="flex-1 py-4 px-2 space-y-1 overflow-y-auto">
         {navItems.filter(item =>
-          (!item.adminOnly || hasAdminAccess) && (!item.ownerOnly || isAdmin)
+          (!item.adminOnly || hasAdminAccess) && (!item.ownerOnly || isAdmin) && (!item.opsOnly || hasCompanyControl)
         ).map((item) => {
           const isActive = location.pathname === item.path || 
             (item.path !== '/' && location.pathname.startsWith(item.path));

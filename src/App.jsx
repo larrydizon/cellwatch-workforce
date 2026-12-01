@@ -22,6 +22,7 @@ import CompanyProfile from '@/pages/CompanyProfile';
 import Leave from '@/pages/Leave';
 import AdminOverview from '@/pages/AdminOverview';
 import Forms from '@/pages/Forms';
+import CompanyAssistant from '@/pages/CompanyAssistant';
 import LocationHistory from '@/pages/LocationHistory';
 import DailyReports from '@/pages/DailyReports';
 import AuditLog from '@/pages/AuditLog';
@@ -91,6 +92,7 @@ const AuthenticatedApp = () => {
           <Route path="/leave" element={<Leave />} />
           <Route path="/admin-overview" element={<AdminOverview />} />
           <Route path="/forms" element={<Forms />} />
+          <Route path="/assistant" element={<CompanyAssistant />} />
           <Route path="/my-forms" element={<MyForms />} />
           <Route path="/billing" element={<Billing />} />
           <Route path="/payroll" element={<Payroll />} />

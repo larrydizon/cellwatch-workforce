@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { useOutletContext } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, ClipboardList, Settings, Eye, Trash2, ToggleLeft, ToggleRight, Send } from 'lucide-react';
+import { Plus, ClipboardList, Settings, Eye, Trash2, ToggleLeft, ToggleRight, Send, Search } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import FormBuilderModal from '@/components/forms/FormBuilderModal';
 import FormSubmissionsModal from '@/components/forms/FormSubmissionsModal';
@@ -22,6 +24,9 @@ export default function Forms() {
   const [viewingSubmissions, setViewingSubmissions] = useState(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [view, setView] = useState('grid');
+  const [term, setTerm] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
 
   const { data: forms = [], isLoading } = useQuery({
     queryKey: ['form-templates'],
@@ -46,6 +51,17 @@ export default function Forms() {
       base44.entities.FormTemplate.update(id, { require_before_clockin }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['form-templates'] }),
   });
+
+  const visibleForms = useMemo(() => {
+    const query = term.trim().toLowerCase();
+    return forms.filter((form) => {
+      if (query && !`${form.title || ''} ${form.description || ''}`.toLowerCase().includes(query)) return false;
+      if (typeFilter !== 'all' && form.form_type !== typeFilter) return false;
+      if (statusFilter === 'active' && !form.is_active) return false;
+      if (statusFilter === 'inactive' && form.is_active) return false;
+      return true;
+    });
+  }, [forms, term, typeFilter, statusFilter]);
 
   const handleEdit = (form) => {
     setEditingForm(form);
@@ -84,6 +100,35 @@ export default function Forms() {
         </div>
       </div>
 
+      <div className="flex flex-col sm:flex-row gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            className="pl-9 h-9"
+            placeholder="Search forms by name or description"
+            value={term}
+            onChange={(event) => setTerm(event.target.value)}
+          />
+        </div>
+        <Select value={typeFilter} onValueChange={setTypeFilter}>
+          <SelectTrigger className="h-9 sm:w-44"><SelectValue placeholder="All types" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All types</SelectItem>
+            {Object.entries(typeLabels).map(([key, label]) => (
+              <SelectItem key={key} value={key}>{label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="h-9 sm:w-40"><SelectValue placeholder="Any status" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Any status</SelectItem>
+            <SelectItem value="active">Active only</SelectItem>
+            <SelectItem value="inactive">Inactive only</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       {isLoading ? (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3].map(i => (
@@ -99,9 +144,22 @@ export default function Forms() {
             <Plus className="h-4 w-4" /> New Form
           </Button>
         </div>
+      ) : visibleForms.length === 0 ? (
+        <div className="text-center py-20 text-muted-foreground bg-card rounded-xl border border-border">
+          <Search className="h-12 w-12 mx-auto mb-4 opacity-30" />
+          <p className="font-medium">No forms match your search</p>
+          <p className="text-sm mt-1">Try a different name, type or status</p>
+          <Button
+            variant="outline"
+            className="mt-4"
+            onClick={() => { setTerm(''); setTypeFilter('all'); setStatusFilter('all'); }}
+          >
+            Clear filters
+          </Button>
+        </div>
       ) : view === 'grid' ? (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {forms.map((form) => (
+          {visibleForms.map((form) => (
             <div key={form.id} className="bg-card rounded-xl border border-border p-5 space-y-4 hover:shadow-md transition-shadow">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">
@@ -174,7 +232,7 @@ export default function Forms() {
         </div>
       ) : (
         <div className="space-y-3">
-          {forms.map((form) => (
+          {visibleForms.map((form) => (
             <FormListItem
               key={form.id}
               form={form}

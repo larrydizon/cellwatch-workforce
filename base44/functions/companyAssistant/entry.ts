@@ -1,0 +1,237 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+
+// Company-scoped AI assistant for admins.
+// Every read is filtered to the caller's own organization, and the model only
+// ever sees that organization's snapshot plus its own knowledge sources.
+
+const ADMIN_ROLES = new Set(['admin', 'operations_manager']);
+const MAX_CONTENT = 20000;
+const MAX_ANSWER_SOURCES = 4;
+const SOURCE_CHARS = 4000;
+
+function listItems(value: any): any[] {
+  return Array.isArray(value) ? value : value?.items || [];
+}
+
+function normalizeEmail(value: any): string {
+  return String(value || '').trim().toLowerCase();
+}
+
+function stripHtml(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokens(text: string): string[] {
+  return Array.from(new Set(
+    String(text || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((word) => word.length > 3),
+  ));
+}
+
+function pickSources(question: string, sources: any[]) {
+  const words = tokens(question);
+  return sources
+    .map((source) => {
+      const content = String(source.content || '').toLowerCase();
+      const score = words.reduce((total, word) => total + (content.includes(word) ? 1 : 0), 0);
+      return { source, score };
+    })
+    .filter((row) => row.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_ANSWER_SOURCES)
+    .map((row) => row.source);
+}
+
+function describe(value: any): string {
+  return value === null || value === undefined || value === '' ? 'not recorded' : String(value);
+}
+
+async function readWebsite(url: string) {
+  const target = new URL(url);
+  if (!['http:', 'https:'].includes(target.protocol)) throw new Error('Only http and https links can be added');
+  const response = await fetch(target.toString(), {
+    headers: { 'User-Agent': 'CellwatchAssistant/1.0 (+company knowledge import)' },
+    redirect: 'follow',
+  });
+  if (!response.ok) throw new Error(`The site returned ${response.status}`);
+  const html = await response.text();
+  const text = stripHtml(html);
+  if (text.length < 40) throw new Error('No readable text was found on that page');
+  return text.slice(0, MAX_CONTENT);
+}
+
+export default async function (req: Request): Promise<Response> {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user: any = await base44.auth.me().catch(() => null);
+    if (!user) return Response.json({ error: 'Sign in to continue' }, { status: 401 });
+    if (!ADMIN_ROLES.has(String(user.role || ''))) {
+      return Response.json({ error: 'The company assistant is for company admins' }, { status: 403 });
+    }
+
+    const organizationId = String(user.organization_id || '');
+    if (!organizationId) return Response.json({ error: 'No company workspace on this account' }, { status: 400 });
+
+    const svc = base44.asServiceRole;
+    const body: any = await req.json().catch(() => ({}));
+    const action = String(body.action || 'ask');
+
+    if (action === 'add_source') {
+      const sourceType = String(body.source_type || 'website');
+      const title = String(body.title || '').trim().slice(0, 140);
+      let content = '';
+      let error = '';
+      const url = sourceType === 'website' ? String(body.url || '').trim() : '';
+      const fileUri = sourceType === 'document' ? String(body.file_uri || '').trim() : '';
+      const fileName = String(body.file_name || '').trim().slice(0, 160);
+
+      if (sourceType === 'website') {
+        if (!url) return Response.json({ error: 'Paste the website address to add' }, { status: 400 });
+        try {
+          content = await readWebsite(url);
+        } catch (failure: any) {
+          error = failure?.message || 'That website could not be read';
+        }
+      } else {
+        if (!fileUri) return Response.json({ error: 'Upload a document first' }, { status: 400 });
+        try {
+          const signed: any = await svc.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri, expires_in: 900 });
+          const extracted: any = await svc.integrations.Core.InvokeLLM({
+            prompt: 'Return the complete plain-text content of this document, with no commentary, headings added or summarising. If it is not readable text, return an empty string.',
+            file_urls: [signed.signed_url],
+          });
+          content = String(extracted || '').trim().slice(0, MAX_CONTENT);
+          if (content.length < 40) error = 'No readable text was found in that document';
+        } catch (failure: any) {
+          error = failure?.message || 'That document could not be read';
+        }
+      }
+
+      const record = {
+        organization_id: organizationId,
+        title: title || url || fileName || 'Untitled source',
+        source_type: sourceType,
+        url,
+        file_uri: fileUri,
+        file_name: fileName,
+        content,
+        status: error ? 'failed' : 'ready',
+        error,
+        added_by: normalizeEmail(user.email),
+        character_count: content.length,
+      };
+      const created = await svc.entities.KnowledgeSource.create(record);
+      return Response.json({ source: created });
+    }
+
+    if (action === 'refresh_source') {
+      const id = String(body.id || '');
+      const existing: any = await svc.entities.KnowledgeSource.get(id).catch(() => null);
+      if (!existing || existing.organization_id !== organizationId) {
+        return Response.json({ error: 'Source not found' }, { status: 404 });
+      }
+      if (existing.source_type !== 'website') {
+        return Response.json({ error: 'Only website sources can be refreshed' }, { status: 400 });
+      }
+      try {
+        const content = await readWebsite(existing.url);
+        const updated = await svc.entities.KnowledgeSource.update(id, {
+          content, status: 'ready', error: '', character_count: content.length,
+        });
+        return Response.json({ source: updated });
+      } catch (failure: any) {
+        const updated = await svc.entities.KnowledgeSource.update(id, {
+          status: 'failed', error: failure?.message || 'Could not read that website',
+        });
+        return Response.json({ source: updated });
+      }
+    }
+
+    if (action === 'delete_source') {
+      const id = String(body.id || '');
+      const existing: any = await svc.entities.KnowledgeSource.get(id).catch(() => null);
+      if (!existing || existing.organization_id !== organizationId) {
+        return Response.json({ error: 'Source not found' }, { status: 404 });
+      }
+      await svc.entities.KnowledgeSource.delete(id);
+      return Response.json({ deleted: true });
+    }
+
+    // ---- ask ----
+    const question = String(body.question || '').trim().slice(0, 2000);
+    if (!question) return Response.json({ error: 'Ask a question first' }, { status: 400 });
+
+    const [organization, staff, jobStatus, openShifts, pendingLeave, formCount, sources] = await Promise.all([
+      svc.entities.Organization.get(organizationId).catch(() => null),
+      svc.entities.Employee.filter({ organization_id: organizationId }, 'full_name', 200).catch(() => []),
+      svc.entities.Job.aggregate({ query: { organization_id: organizationId }, groupBy: 'status' }).catch(() => ({ rows: [] })),
+      svc.entities.TimeEntry.count({ organization_id: organizationId, status: 'active' }).catch(() => 0),
+      svc.entities.LeaveRequest.count({ organization_id: organizationId, status: 'pending' }).catch(() => 0),
+      svc.entities.FormTemplate.count({ organization_id: organizationId }).catch(() => 0),
+      svc.entities.KnowledgeSource.filter({ organization_id: organizationId }, '-created_date', 20).catch(() => []),
+    ]);
+
+    const people = listItems(staff);
+    const active = people.filter((person: any) => person.is_active !== false);
+    const jobLines = (jobStatus?.rows || [])
+      .map((row: any) => `${row.status || 'unknown'}: ${Number(row.count) || 0}`)
+      .join(', ') || 'no jobs recorded';
+
+    const snapshot = [
+      `Company: ${describe(organization?.name)}`,
+      `Industry: ${describe(organization?.industry)}`,
+      `Plan: ${describe(organization?.plan)} (${describe(organization?.plan_status)})`,
+      `People: ${people.length} on the books, ${active.length} active`,
+      `Roles: ${['admin', 'operations_manager', 'supervisor', 'user'].map((role) => `${role} ${people.filter((p: any) => (p.role || 'user') === role).length}`).join(', ')}`,
+      `Jobs by status: ${jobLines}`,
+      `Shifts currently open: ${openShifts}`,
+      `Pending leave requests: ${pendingLeave}`,
+      `Form templates: ${formCount}`,
+    ].join('\n');
+
+    const usable = listItems(sources).filter((source: any) => source.status !== 'failed' && source.content);
+    const chosen = pickSources(question, usable);
+    const knowledge = chosen.length
+      ? chosen.map((source: any) => `### ${source.title}\n${String(source.content).slice(0, SOURCE_CHARS)}`).join('\n\n')
+      : 'No company knowledge documents matched this question.';
+
+    const prompt = `You are the operations assistant inside a workforce management app, helping a company administrator run their own company.
+
+Answer the administrator's question using only the company snapshot and the knowledge excerpts below. Do not invent numbers, names, policies or legal advice. If the answer is not in the material, say plainly what is missing and suggest what they could add or check in the app. Be concise and practical: short paragraphs, or a compact list when listing steps. Refer to people by name only when the name is in the material.
+
+COMPANY SNAPSHOT
+${snapshot}
+
+COMPANY KNOWLEDGE
+${knowledge}
+
+QUESTION
+${question}`;
+
+    const answer = await svc.integrations.Core.InvokeLLM({ prompt });
+
+    return Response.json({
+      answer: String(answer || '').trim() || 'The assistant could not produce an answer. Try rephrasing the question.',
+      sources: chosen.map((source: any) => ({ id: source.id, title: source.title, source_type: source.source_type })),
+      snapshot_used: true,
+    });
+  } catch (error: any) {
+    console.error('companyAssistant failed', error?.message);
+    return Response.json({ error: error?.message || 'The assistant is unavailable right now' }, { status: 500 });
+  }
+}

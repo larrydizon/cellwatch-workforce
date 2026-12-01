@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import WorkspaceDetailsForm from '@/components/owner/WorkspaceDetailsForm';
 import WorkspaceMembers from '@/components/owner/WorkspaceMembers';
+import WorkspaceArchiveAction from '@/components/owner/WorkspaceArchiveAction';
 
 const EXTEND_OPTIONS = [7, 14, 30];
 
@@ -87,6 +88,10 @@ export default function ManageTenantDialog({ tenant, onOpenChange, onDone }) {
 
           <div className="border-t border-border pt-4">
             <WorkspaceMembers organizationId={tenant?.id} />
+          </div>
+
+          <div className="border-t border-border pt-4">
+            <WorkspaceArchiveAction tenant={tenant} onDone={onDone} />
           </div>
         </div>
       </DialogContent>

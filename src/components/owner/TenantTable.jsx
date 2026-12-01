@@ -5,6 +5,7 @@ import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import TenantRow from '@/components/owner/TenantRow';
 import ManageTenantDialog from '@/components/owner/ManageTenantDialog';
+import WorkspaceDetailDialog from '@/components/owner/WorkspaceDetailDialog';
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -13,10 +14,12 @@ const FILTERS = [
   { key: 'ending_soon', label: 'Ending soon' },
   { key: 'past_due', label: 'Past due' },
   { key: 'canceled', label: 'Canceled' },
+  { key: 'archived', label: 'Archived' },
 ];
 
 export default function TenantTable({ tenants, loading, filter, onFilterChange, search, onSearchChange, onChanged }) {
   const [selected, setSelected] = useState(null);
+  const [viewing, setViewing] = useState(null);
 
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden">
@@ -59,7 +62,7 @@ export default function TenantTable({ tenants, loading, filter, onFilterChange, 
           </thead>
           <tbody>
             {tenants.map((tenant) => (
-              <TenantRow key={tenant.id} tenant={tenant} onManage={setSelected} />
+              <TenantRow key={tenant.id} tenant={tenant} onManage={setSelected} onView={setViewing} />
             ))}
           </tbody>
         </table>
@@ -71,6 +74,7 @@ export default function TenantTable({ tenants, loading, filter, onFilterChange, 
       {loading && <p className="px-4 py-10 text-center text-sm text-muted-foreground">Loading workspaces…</p>}
 
       <ManageTenantDialog tenant={selected} onOpenChange={(open) => !open && setSelected(null)} onDone={onChanged} />
+      <WorkspaceDetailDialog tenant={viewing} onOpenChange={(open) => !open && setViewing(null)} />
     </div>
   );
 }

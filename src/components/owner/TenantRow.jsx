@@ -1,7 +1,7 @@
 import React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Settings2 } from 'lucide-react';
+import { Settings2, ChevronRight, Archive } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const statusStyles = {
@@ -18,12 +18,22 @@ function trialLabel(days) {
   return `${days} days left`;
 }
 
-export default function TenantRow({ tenant, onManage }) {
+export default function TenantRow({ tenant, onManage, onView }) {
   return (
     <tr className="border-b border-border last:border-0 hover:bg-accent/40 transition-colors">
       <td className="px-4 py-3">
-        <p className="text-sm font-medium">{tenant.name}</p>
-        <p className="text-xs text-muted-foreground">{tenant.owner_email || 'No owner on record'}</p>
+        <button type="button" onClick={() => onView(tenant)} className="group text-left">
+          <span className="flex items-center gap-1.5 text-sm font-medium group-hover:text-primary transition-colors">
+            {tenant.name}
+            <ChevronRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />
+          </span>
+          <span className="block text-xs text-muted-foreground">{tenant.owner_email || 'No owner on record'}</span>
+        </button>
+        {tenant.is_archived && (
+          <Badge className="mt-1.5 gap-1 bg-muted text-muted-foreground">
+            <Archive className="h-3 w-3" /> Archived
+          </Badge>
+        )}
       </td>
       <td className="px-4 py-3 text-sm capitalize">{tenant.plan}</td>
       <td className="px-4 py-3">
