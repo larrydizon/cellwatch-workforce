@@ -37,7 +37,7 @@ export default function TimeClock() {
   const [selectedJob, setSelectedJob] = useState('');
   const [location, setLocation] = useState(null);
   const [showPreStartForms, setShowPreStartForms] = useState(false);
-  const [showAfterForms, setShowAfterForms] = useState(false);
+  const [showSafetyForms, setShowSafetyForms] = useState(false);
   const [showDailyReport, setShowDailyReport] = useState(false);
   const clockInPointRef = useRef(null);
   const queryClient = useQueryClient();
@@ -105,7 +105,7 @@ export default function TimeClock() {
     .filter(f => f && f.form_type !== 'induction');
 
   const requiredForms = myRequiredForms.filter(f => formTiming(f) === 'before_clockin');
-  const afterShiftForms = myRequiredForms.filter(f => formTiming(f) === 'after_clockout');
+  const safetyForms = myRequiredForms.filter(f => formTiming(f) === 'after_clockin');
 
   const distanceToSite = site && location ? distanceMetres(location, site) : null;
   const outsideSite = !!site && (distanceToSite === null || distanceToSite > site.radius);
@@ -197,6 +197,9 @@ export default function TimeClock() {
       queryClient.invalidateQueries({ queryKey: ['active-time-entry'] });
       queryClient.invalidateQueries({ queryKey: ['today-entries'] });
       toast.success('Clocked in successfully');
+      // Safety checks the admin wants during the shift open straight away. The
+      // clock is already running, so nothing about pay waits on the form.
+      if (safetyForms.length > 0) setShowSafetyForms(true);
     },
   });
 
@@ -276,7 +279,7 @@ export default function TimeClock() {
     clockInMutation.mutate(clockInPointRef.current);
   };
 
-  // Forms the admin requires at the end of the shift come before the daily report
+  // The daily report, when the admin requires one, comes before the clock-out
   const finishClockOut = () => {
     if (needsDailyReport) {
       setShowDailyReport(true);
@@ -285,13 +288,9 @@ export default function TimeClock() {
     clockOutMutation.mutate();
   };
 
-  const handleClockOutClick = () => {
-    if (afterShiftForms.length > 0) {
-      setShowAfterForms(true);
-      return;
-    }
-    finishClockOut();
-  };
+  // A safety form still due during the shift never stops a worker clocking out,
+  // so the time record stays accurate.
+  const handleClockOutClick = () => finishClockOut();
 
   const isOnBreak = activeEntry?.break_start && !activeEntry?.break_end;
   const elapsed = activeEntry ? moment.duration(currentTime.diff(moment(activeEntry.clock_in))) : null;
@@ -347,6 +346,27 @@ export default function TimeClock() {
               <LocationMapLink lat={activeEntry.clock_in_lat} lng={activeEntry.clock_in_lng} label="Clocked in at" />
             </div>
           )}
+        </div>
+      )}
+
+      {/* Safety check the admin wants during the shift — the clock keeps running */}
+      {safetyForms.length > 0 && (
+        <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 flex items-start gap-3">
+          <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="text-sm font-medium">Safety form due</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {safetyForms.length} form{safetyForms.length > 1 ? 's' : ''} to complete. Your shift and pay keep running, and you can still clock out.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2 h-8 text-xs gap-1.5"
+              onClick={() => setShowSafetyForms(true)}
+            >
+              Complete now
+            </Button>
+          </div>
         </div>
       )}
 
@@ -451,11 +471,6 @@ export default function TimeClock() {
             </Button>
           </div>
         )}
-        {activeEntry && afterShiftForms.length > 0 && (
-          <p className="text-center text-xs text-muted-foreground">
-            {afterShiftForms.length} form{afterShiftForms.length > 1 ? 's' : ''} must be completed before you clock out.
-          </p>
-        )}
         {activeEntry && needsDailyReport && (
           <p className="text-center text-xs text-muted-foreground">
             A daily report of today's work is required before you clock out.
@@ -512,20 +527,20 @@ export default function TimeClock() {
         />
       )}
 
-      {showAfterForms && afterShiftForms.length > 0 && (
+      {showSafetyForms && safetyForms.length > 0 && (
         <PreStartFormModal
-          forms={afterShiftForms}
+          forms={safetyForms}
           assignments={myAssignments}
-          jobId={activeEntry?.job_id || undefined}
-          open={showAfterForms}
-          onOpenChange={setShowAfterForms}
+          jobId={activeEntry?.job_id || selectedJob || undefined}
+          open={showSafetyForms}
+          onOpenChange={setShowSafetyForms}
           onAllCompleted={() => {
-            setShowAfterForms(false);
-            finishClockOut();
+            setShowSafetyForms(false);
+            queryClient.invalidateQueries({ queryKey: ['clockin-assignments'] });
           }}
-          eyebrow="Required Before Clock-Out"
-          submitLabel="Submit & Clock Out"
-          doneMessage="All forms completed! Clocking out..."
+          eyebrow="Safety Form"
+          submitLabel="Submit"
+          doneMessage="Safety form completed."
         />
       )}
 

@@ -6,7 +6,7 @@ import { Settings, Eye, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
 import { typeLabels, typeColors } from '@/lib/formTypes';
 import { TIMING_OPTIONS, TIMING_LABELS, formTiming } from '@/lib/formTiming';
 
-export default function FormListItem({ form, onEdit, onResponses, onDelete, onToggleActive, onTimingChange }) {
+export default function FormListItem({ form, pendingCount = 0, onEdit, onResponses, onDelete, onToggleActive, onTimingChange }) {
   const timing = formTiming(form);
   return (
     <div className="bg-card rounded-xl border border-border p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-4 hover:shadow-md transition-shadow">
@@ -30,6 +30,12 @@ export default function FormListItem({ form, onEdit, onResponses, onDelete, onTo
             <>
               <span>·</span>
               <span className="font-medium text-amber-600">{TIMING_LABELS[timing]}</span>
+            </>
+          )}
+          {pendingCount > 0 && (
+            <>
+              <span>·</span>
+              <span className="font-medium text-warning">{pendingCount} pending</span>
             </>
           )}
         </div>

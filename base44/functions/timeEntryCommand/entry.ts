@@ -34,7 +34,7 @@ async function outstandingForms(
   svc: any,
   organizationId: string,
   employeeEmail: string,
-  timing: 'before_clockin' | 'after_clockout',
+  timing: 'before_clockin' | 'after_clockin',
 ): Promise<number> {
   const assignments = await readAll(svc.entities.FormAssignment, {
     organization_id: organizationId,
@@ -164,16 +164,8 @@ export default async function (req: Request): Promise<Response> {
     if (action === 'clock_out' || action === 'admin_clock_out') {
       if (action === 'admin_clock_out' && !isManager) return fail('Manager access required', 403);
       if (entry.status !== 'active') return fail('Entry is not active', 409);
-      if (action === 'clock_out') {
-        // Forms the admin requires at the end of the shift close out the day.
-        const outstanding = await outstandingForms(svc, user.organization_id, entry.employee_email, 'after_clockout');
-        if (outstanding) {
-          return fail(
-            `${outstanding} form${outstanding > 1 ? 's' : ''} must be completed before clocking out`,
-            409,
-          );
-        }
-      }
+      // Forms the admin requires during the shift never hold up clock-out: the
+      // time record stays accurate and an unfinished safety form stays due.
       const clockOut = new Date();
       const updated = await svc.entities.TimeEntry.update(entry.id, {
         ...closeTimeEntry(entry, clockOut),

@@ -68,10 +68,10 @@
       "enum": [
         "none",
         "before_clockin",
-        "after_clockout"
+        "after_clockin"
       ],
       "default": "none",
-      "description": "When the assigned employee must complete this form: not required, before clocking in, or at the end of the shift before clocking out"
+      "description": "Off, required before clock-in (the worker completes it to finish clocking in), or required after clock-in (pay starts on clock-in and the form opens straight away; an unfinished form stays due and never blocks clock-out)"
     },
     "require_before_clockin": {
       "type": "boolean",

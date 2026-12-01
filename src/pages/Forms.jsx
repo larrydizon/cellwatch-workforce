@@ -15,6 +15,7 @@ import FormListItem from '@/components/forms/FormListItem';
 import ViewToggle from '@/components/common/ViewToggle';
 import { typeLabels, typeColors } from '@/lib/formTypes';
 import { TIMING_OPTIONS, TIMING_LABELS, formTiming } from '@/lib/formTiming';
+import { readAll } from '@/lib/readAll';
 
 export default function Forms() {
   const { user } = /** @type {{ user: any }} */ (useOutletContext());
@@ -33,6 +34,20 @@ export default function Forms() {
     queryKey: ['form-templates'],
     queryFn: () => base44.entities.FormTemplate.list('-created_date', 100),
   });
+
+  // Forms handed to an employee that nobody has completed yet
+  const { data: pendingAssignments = [] } = useQuery({
+    queryKey: ['form-assignments', 'pending'],
+    queryFn: () => readAll(base44.entities.FormAssignment, { status: { $in: ['pending', 'overdue'] } }),
+  });
+
+  const pendingByForm = useMemo(() => {
+    const counts = {};
+    pendingAssignments.forEach((assignment) => {
+      counts[assignment.form_template_id] = (counts[assignment.form_template_id] || 0) + 1;
+    });
+    return counts;
+  }, [pendingAssignments]);
 
   const deleteMutation = useMutation({
     mutationFn: /** @param {string} id */ (id) => base44.entities.FormTemplate.delete(id),
@@ -191,6 +206,12 @@ export default function Forms() {
                     <span className="text-xs font-medium text-amber-600">{TIMING_LABELS[formTiming(form)]}</span>
                   </>
                 )}
+                {pendingByForm[form.id] > 0 && (
+                  <>
+                    <span className="text-muted-foreground">·</span>
+                    <span className="text-xs font-medium text-warning">{pendingByForm[form.id]} pending</span>
+                  </>
+                )}
               </div>
 
               {/* Toggles */}
@@ -247,6 +268,7 @@ export default function Forms() {
             <FormListItem
               key={form.id}
               form={form}
+              pendingCount={pendingByForm[form.id] || 0}
               onEdit={handleEdit}
               onResponses={setViewingSubmissions}
               onDelete={(f) => { if (confirm('Delete this form?')) deleteMutation.mutate(f.id); }}

@@ -1,19 +1,22 @@
 // When an assigned form must be completed relative to the shift.
 export const TIMING_OPTIONS = [
-  { value: 'none', label: 'Not required' },
+  { value: 'none', label: 'Off' },
   { value: 'before_clockin', label: 'Before clock-in' },
-  { value: 'after_clockout', label: 'Before clock-out' },
+  { value: 'after_clockin', label: 'After clock-in' },
 ];
 
 export const TIMING_LABELS = {
-  none: 'Not required',
+  none: 'Off',
   before_clockin: 'Before clock-in',
-  after_clockout: 'Before clock-out',
+  after_clockin: 'After clock-in',
 };
 
 export function formTiming(form) {
   const timing = form?.required_timing;
-  if (timing === 'none' || timing === 'before_clockin' || timing === 'after_clockout') return timing;
-  // Forms saved before the timing setting existed only carry the boolean flag.
+  if (timing === 'none' || timing === 'before_clockin') return timing;
+  // Forms saved before this setting existed may still say "before clock-out";
+  // that check now runs during the shift and never blocks clock-out.
+  if (timing === 'after_clockin' || timing === 'after_clockout') return 'after_clockin';
+  // Older forms only carry the boolean flag.
   return form?.require_before_clockin ? 'before_clockin' : 'none';
 }
