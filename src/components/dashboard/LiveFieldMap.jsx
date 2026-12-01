@@ -8,7 +8,7 @@ import { MapPin } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 
 // Fix default marker icon paths broken by bundlers
-delete L.Icon.Default.prototype._getIconUrl;
+delete /** @type {L.Icon.Default & {_getIconUrl?: unknown}} */ (L.Icon.Default.prototype)._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
   iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
@@ -72,6 +72,7 @@ export default function LiveFieldMap({ timeEntries = [] }) {
   };
 
   // Default center: New Zealand
+  /** @type {import("leaflet").LatLngTuple} */
   const center = active.length > 0
     ? [active[0].clock_in_lat, active[0].clock_in_lng]
     : [-40.9006, 174.886];

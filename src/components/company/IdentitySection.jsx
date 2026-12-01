@@ -6,7 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Building2, Upload } from 'lucide-react';
 import CompanyLogo from '@/components/layout/CompanyLogo';
 
-export default function IdentitySection({ form, set, disabled, onUpload, uploading }) {
+export default function IdentitySection({ form, set, disabled = false, onUpload, uploading }) {
   return (
     <Card>
       <CardHeader>

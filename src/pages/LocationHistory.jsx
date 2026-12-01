@@ -32,7 +32,7 @@ function EmptyState({ title, reason }) {
 }
 
 export default function LocationHistory() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const queryClient = useQueryClient();
   const orgState = useOrganization(user);
   const canViewAll = MANAGER_ROLES.includes(user?.role);

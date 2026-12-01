@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { requireMembership } from '../../shared/membership.ts';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 import { writeAudit } from '../../shared/audit.ts';
 
 // Office / remote presence checks. The server is the only writer: it confirms the
@@ -19,6 +20,7 @@ export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
     const user: any = await base44.auth.me().catch(() => null);
+    await requireMembership(base44.asServiceRole, user);
     if (!user?.email || !user?.organization_id) return fail('Authentication required', 401);
 
     const body: any = await req.json().catch(() => ({}));
@@ -135,6 +137,6 @@ export default async function (req: Request): Promise<Response> {
 
     return fail('Unknown action');
   } catch (error: any) {
-    return fail(error?.message || 'Request failed', 500);
+    return fail(error?.message || 'Request failed', error.status || 500);
   }
 }

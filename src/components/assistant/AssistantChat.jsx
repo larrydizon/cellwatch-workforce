@@ -12,7 +12,7 @@ const SUGGESTIONS = [
   'How many people do we have against our seat limit?',
 ];
 
-export default function AssistantChat({ onSourcesUsed }) {
+export default function AssistantChat({ onSourcesUsed = undefined }) {
   const [messages, setMessages] = useState([]);
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);

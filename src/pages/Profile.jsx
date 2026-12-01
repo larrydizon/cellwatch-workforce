@@ -8,7 +8,7 @@ import CertificatesList from '@/components/profile/CertificatesList';
 import LocationTrackingCard from '@/components/profile/LocationTrackingCard';
 
 export default function Profile() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const [profile, setProfile] = useState(user);
 
   useEffect(() => { setProfile(user); }, [user]);

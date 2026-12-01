@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { requireMembership } from '../../shared/membership.ts';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 
 function listItems(value: any): any[] {
   return Array.isArray(value) ? value : value?.items || [];
@@ -8,6 +9,7 @@ export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
     const user: any = await base44.auth.me().catch(() => null);
+    await requireMembership(base44.asServiceRole, user);
     if (!user?.email || !user?.organization_id) {
       return Response.json({ error: 'Authentication required' }, { status: 401 });
     }
@@ -24,6 +26,6 @@ export default async function (req: Request): Promise<Response> {
     }));
     return Response.json({ members });
   } catch (error: any) {
-    return Response.json({ error: error?.message || 'Request failed' }, { status: 500 });
+    return Response.json({ error: error?.message || 'Request failed' }, { status: error.status || 500 });
   }
 }

@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { useOutletContext } from 'react-router-dom';
 
 export default function JobDetailModal({ job, open, onOpenChange, canAssign }) {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const queryClient = useQueryClient();
   const [assigned, setAssigned] = useState([]);
 

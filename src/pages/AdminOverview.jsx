@@ -40,7 +40,7 @@ const leaveTypeLabels = {
 };
 
 export default function AdminOverview() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const [shiftRange, setShiftRange] = useState('week');
   const [jobFilter, setJobFilter] = useState('active');
   const [expandedLeave, setExpandedLeave] = useState(null);
@@ -67,7 +67,7 @@ export default function AdminOverview() {
   });
 
   const approveLeaveMutation = useMutation({
-    mutationFn: (id) => base44.entities.LeaveRequest.update(id, {
+    mutationFn: /** @param {string} id */ (id) => base44.entities.LeaveRequest.update(id, {
       status: 'approved',
       reviewed_by: user?.email,
       reviewed_at: new Date().toISOString(),
@@ -79,7 +79,7 @@ export default function AdminOverview() {
   });
 
   const declineLeaveMutation = useMutation({
-    mutationFn: (id) => base44.entities.LeaveRequest.update(id, {
+    mutationFn: /** @param {string} id */ (id) => base44.entities.LeaveRequest.update(id, {
       status: 'declined',
       reviewed_by: user?.email,
       reviewed_at: new Date().toISOString(),

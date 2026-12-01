@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { requireMembership } from '../../shared/membership.ts';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 
 // Company admin broadcast: one message to the admin's own team only.
 // Recipients are always resolved from the caller's organization, never trusted
@@ -20,6 +21,7 @@ export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
     const user: any = await base44.auth.me().catch(() => null);
+    await requireMembership(base44.asServiceRole, user);
     if (!user) return Response.json({ error: 'Sign in to continue' }, { status: 401 });
     if (String(user.role || '') !== 'admin') {
       return Response.json({ error: 'Only company admins can message the whole team' }, { status: 403 });
@@ -128,6 +130,6 @@ export default async function (req: Request): Promise<Response> {
     return Response.json(result);
   } catch (error: any) {
     console.error('broadcastCommand failed', error?.message);
-    return Response.json({ error: error?.message || 'Could not send this message' }, { status: 500 });
+    return Response.json({ error: error?.message || 'Could not send this message' }, { status: error.status || 500 });
   }
 }

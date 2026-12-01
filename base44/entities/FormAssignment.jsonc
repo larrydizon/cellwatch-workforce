@@ -108,32 +108,6 @@
               "user_condition": {
                 "role": "supervisor"
               }
-            }
-          ]
-        }
-      ]
-    },
-    "update": {
-      "$and": [
-        {
-          "data.organization_id": "{{user.data.organization_id}}"
-        },
-        {
-          "$or": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "role": "operations_manager"
-              }
-            },
-            {
-              "user_condition": {
-                "role": "supervisor"
-              }
             },
             {
               "data.employee_email": "{{user.email}}"
@@ -141,6 +115,11 @@
           ]
         }
       ]
+    },
+    "update": {
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
     },
     "delete": {
       "$and": [

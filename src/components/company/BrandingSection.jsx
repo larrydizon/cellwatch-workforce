@@ -11,7 +11,7 @@ const APPEARANCE_OPTIONS = [
   { value: 'system', label: 'Match device' },
 ];
 
-function ColorField({ label, hint, value, fallback, onChange, disabled }) {
+function ColorField({ label, hint = undefined, value, fallback, onChange, disabled = false }) {
   return (
     <div className="space-y-2">
       <Label>{label}</Label>
@@ -35,7 +35,7 @@ function ColorField({ label, hint, value, fallback, onChange, disabled }) {
   );
 }
 
-export default function BrandingSection({ form, set, disabled }) {
+export default function BrandingSection({ form, set, disabled = false }) {
   return (
     <Card>
       <CardHeader>

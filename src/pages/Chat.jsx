@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { listDirectoryMembers } from '@/lib/employeeDirectory';
 
 export default function Chat() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const [activeConvo, setActiveConvo] = useState(null);
   const [msgText, setMsgText] = useState('');
   const [newChatOpen, setNewChatOpen] = useState(false);
@@ -46,7 +46,7 @@ export default function Chat() {
   }, [messages]);
 
   const sendMutation = useMutation({
-    mutationFn: async (content) => {
+    mutationFn: /** @param {any} content */ async (content) => {
       await base44.entities.Message.create({
         organization_id: user.organization_id,
         conversation_id: activeConvo.id,

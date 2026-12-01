@@ -19,7 +19,7 @@ import RemoveEmployeeModal from '@/components/employees/RemoveEmployeeModal';
 import { userLevelLabel, isAdminUser } from '@/lib/employeeProfile';
 
 export default function Employees() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const [search, setSearch] = useState('');
   const [inviteOpen, setInviteOpen] = useState(false);
   const [fieldsOpen, setFieldsOpen] = useState(false);
@@ -47,7 +47,8 @@ export default function Employees() {
 
   // Directory records are read from the app's own entity so every admin can see
   // the team; id points at the linked user account for profile editing
-  const orgUsers = employees.map(e => ({ ...e, id: e.user_id || e.id, directory_id: e.id }));
+  /** @type {Array<Record<string, any>>} */
+  const orgUsers = employees.filter(e => e.is_active !== false).map(e => ({ ...e, id: e.user_id || e.id, directory_id: e.id }));
 
   const filtered = orgUsers.filter(u =>
     u.full_name?.toLowerCase().includes(search.toLowerCase()) ||

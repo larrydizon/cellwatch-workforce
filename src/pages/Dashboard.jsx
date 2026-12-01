@@ -17,7 +17,7 @@ import InviteEmployeeModal from '@/components/employees/InviteEmployeeModal';
 import useOrganization from '@/hooks/useOrganization';
 
 export default function Dashboard() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const isAdmin = ['admin', 'operations_manager', 'supervisor'].includes(user?.role);
   const [viewMode, setViewMode] = useState('admin');
   const [inviteOpen, setInviteOpen] = useState(false);

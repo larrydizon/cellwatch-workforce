@@ -33,7 +33,7 @@ const priorityColors = {
 };
 
 export default function Jobs() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const isAdmin = ['admin', 'operations_manager', 'supervisor'].includes(user?.role);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -50,7 +50,7 @@ export default function Jobs() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Job.create({
+    mutationFn: /** @param {any} data */ (data) => base44.entities.Job.create({
       ...data,
       organization_id: user.organization_id,
       job_number: `CW-${Date.now().toString(36).toUpperCase()}`,
@@ -65,7 +65,7 @@ export default function Jobs() {
   });
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status }) => base44.entities.Job.update(id, { status }),
+    mutationFn: /** @param {any} input */ ({ id, status }) => base44.entities.Job.update(id, { status }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
       toast.success('Job status updated');

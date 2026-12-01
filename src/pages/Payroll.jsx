@@ -1,3 +1,4 @@
+import { readAll } from '@/lib/readAll';
 import React, { useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -20,7 +21,7 @@ import PayrollPreviewTable from '@/components/payroll/PayrollPreviewTable';
 import PayrollRunsList from '@/components/payroll/PayrollRunsList';
 
 export default function Payroll() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const queryClient = useQueryClient();
   const [tab, setTab] = useState('new');
   const [periodStart, setPeriodStart] = useState(moment().startOf('month').format('YYYY-MM-DD'));
@@ -29,15 +30,15 @@ export default function Payroll() {
 
   const isAdmin = ['admin', 'operations_manager', 'supervisor'].includes(user?.role);
 
-  const { data: entries = [] } = useQuery({
-    queryKey: ['payroll-entries'],
-    queryFn: () => base44.entities.TimeEntry.filter({ status: 'approved' }, '-clock_in', 500),
+  const { data: entries = [], isFetching: entriesLoading, isError: entriesError } = useQuery({
+    queryKey: ['payroll-entries', user?.organization_id, periodStart, periodEnd],
+    queryFn: () => readAll(base44.entities.TimeEntry, { organization_id: user.organization_id, status: 'approved', clock_in: { $gte: moment(periodStart).startOf('day').toISOString(), $lt: moment(periodEnd).add(1, 'day').startOf('day').toISOString() } }, '-clock_in'),
     enabled: !!user?.email && isAdmin,
   });
 
-  const { data: rates = [] } = useQuery({
-    queryKey: ['pay-rates'],
-    queryFn: () => base44.entities.PayRate.list('-created_date', 500),
+  const { data: rates = [], isFetching: ratesLoading, isError: ratesError } = useQuery({
+    queryKey: ['pay-rates', user?.organization_id],
+    queryFn: () => readAll(base44.entities.PayRate, { organization_id: user.organization_id }, '-created_date'),
     enabled: !!user?.email && isAdmin,
   });
 
@@ -81,6 +82,10 @@ export default function Payroll() {
   };
 
   const processPayroll = async () => {
+    if (entriesLoading || ratesLoading || entriesError || ratesError || periodStart > periodEnd) {
+      toast.error('Wait for complete payroll data and check the date range');
+      return;
+    }
     if (lines.length === 0) {
       toast.error('No approved hours in this period');
       return;
@@ -186,7 +191,8 @@ export default function Payroll() {
                 />
               </div>
               <div className="sm:ml-auto">
-                <Button onClick={processPayroll} disabled={processing} className="w-full gap-2 sm:w-auto">
+                {(entriesError || ratesError) && <p role="alert" className="text-destructive">Payroll data could not be loaded completely. Retry before processing.</p>}
+                <Button onClick={processPayroll} disabled={processing || entriesLoading || ratesLoading || entriesError || ratesError || periodStart > periodEnd} className="w-full gap-2 sm:w-auto">
                   <Play className="h-4 w-4" />
                   {processing ? 'Processing…' : 'Process Payroll'}
                 </Button>

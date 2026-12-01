@@ -9,7 +9,8 @@ const HoverCard = HoverCardPrimitive.Root
 
 const HoverCardTrigger = HoverCardPrimitive.Trigger
 
-const HoverCardContent = React.forwardRef(({ className, align = "center", sideOffset = 4, ...props }, ref) => (
+const HoverCardContent = React.forwardRef(/** @param {import("react").ComponentPropsWithoutRef<typeof HoverCardPrimitive.Content> & { align?: any; sideOffset?: any }} props */
+({ className = "", align = "center", sideOffset = 4, ...props }, ref) => (
   <HoverCardPrimitive.Content
     ref={ref}
     align={align}

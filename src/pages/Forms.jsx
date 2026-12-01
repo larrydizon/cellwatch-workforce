@@ -16,7 +16,7 @@ import ViewToggle from '@/components/common/ViewToggle';
 import { typeLabels, typeColors } from '@/lib/formTypes';
 
 export default function Forms() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const isAdmin = ['admin', 'operations_manager', 'supervisor'].includes(user?.role);
   const queryClient = useQueryClient();
   const [builderOpen, setBuilderOpen] = useState(false);
@@ -34,7 +34,7 @@ export default function Forms() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.FormTemplate.delete(id),
+    mutationFn: /** @param {string} id */ (id) => base44.entities.FormTemplate.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['form-templates'] });
       toast.success('Form deleted');
@@ -42,12 +42,12 @@ export default function Forms() {
   });
 
   const toggleActiveMutation = useMutation({
-    mutationFn: ({ id, is_active }) => base44.entities.FormTemplate.update(id, { is_active }),
+    mutationFn: /** @param {any} input */ ({ id, is_active }) => base44.entities.FormTemplate.update(id, { is_active }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['form-templates'] }),
   });
 
   const toggleClockInMutation = useMutation({
-    mutationFn: ({ id, require_before_clockin }) =>
+    mutationFn: /** @param {any} input */ ({ id, require_before_clockin }) =>
       base44.entities.FormTemplate.update(id, { require_before_clockin }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['form-templates'] }),
   });

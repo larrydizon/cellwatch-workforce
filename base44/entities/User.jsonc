@@ -4,7 +4,14 @@
   "properties": {
     "organization_id": {
       "type": "string",
-      "description": "The organization this user belongs to. Only a server command sets it, after verifying the person was invited (see the Protect User Membership before-action workflow)."
+      "description": "The organization this user belongs to. Only a server command sets it, after verifying the person was invited (see the Protect User Membership before-action workflow).",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "phone": {
       "type": "string",
@@ -35,27 +42,69 @@
     },
     "user_level": {
       "type": "string",
-      "description": "The organization's user level assigned to this employee. Administrators set it from the employee editor; the employee cannot change it themselves."
+      "description": "The organization's user level assigned to this employee. Administrators set it from the employee editor; the employee cannot change it themselves.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "ird_number": {
       "type": "string",
-      "description": "IRD / tax number (admin managed)"
+      "description": "IRD / tax number (admin managed)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "contract_type": {
       "type": "string",
-      "description": "Employment contract type (admin managed)"
+      "description": "Employment contract type (admin managed)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "hourly_rate": {
       "type": "number",
-      "description": "Base hourly pay rate (admin managed)"
+      "description": "Base hourly pay rate (admin managed)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "overtime_multiplier": {
       "type": "number",
-      "description": "Overtime multiplier (admin managed)"
+      "description": "Overtime multiplier (admin managed)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "employment_type": {
       "type": "string",
-      "description": "Legacy employment type label"
+      "description": "Legacy employment type label",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "emergency_contact_name": {
       "type": "string"
@@ -75,7 +124,14 @@
     },
     "custom_fields": {
       "type": "object",
-      "description": "Values for the organization's custom profile fields, keyed by ProfileField.key"
+      "description": "Values for the organization's custom profile fields, keyed by ProfileField.key",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     }
   }
 }

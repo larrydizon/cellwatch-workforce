@@ -1,4 +1,6 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { maintenanceScope } from '../../shared/maintenance.ts';
+import { readAll } from '../../shared/pagination.ts';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 import { writeAudit } from '../../shared/audit.ts';
 
 // Flags form assignments past their due date and tells the people involved, so
@@ -9,25 +11,23 @@ export default async function (req: Request): Promise<Response> {
 
     // Fail closed: service-role work must never be reachable anonymously.
     const user: any = await base44.auth.me().catch(() => null);
-    if (!user || user.role !== 'admin') {
-      return Response.json({ error: 'Forbidden' }, { status: 403 });
-    }
+
 
     const svc = base44.asServiceRole;
+    const scope = await maintenanceScope(svc, user);
     const today = new Date().toISOString().slice(0, 10);
     const flagged: any[] = [];
 
-    const orgs = await svc.entities.Organization.list({ limit: 200 });
-    for (const org of orgs.items || orgs || []) {
+    const orgs = await readAll(svc.entities.Organization, scope.organization_id ? {id: scope.organization_id} : {});
+    for (const org of orgs) {
       const settings = org.settings || {};
       const emailOn = settings.email_notifications !== false;
 
-      const page = await svc.entities.FormAssignment.filter(
-        { organization_id: org.id, status: 'pending', due_date: { $lt: today } },
-        { limit: 200 }
+      const page = await readAll(svc.entities.FormAssignment,
+        { organization_id: org.id, status: 'pending', due_date: { $lt: today } }
       );
 
-      for (const assignment of page.items || []) {
+      for (const assignment of page) {
         await svc.entities.FormAssignment.update(assignment.id, { status: 'overdue' });
         flagged.push(assignment);
 
@@ -67,6 +67,6 @@ export default async function (req: Request): Promise<Response> {
 
     return Response.json({ flagged: flagged.length, checked_at: new Date().toISOString() });
   } catch (error: any) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return Response.json({ error: error.message }, { status: error.status || 500 });
   }
 }

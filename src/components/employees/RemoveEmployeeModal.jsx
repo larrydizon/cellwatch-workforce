@@ -6,7 +6,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { runOrganizationCommand } from '@/lib/organizations';
 
 export default function RemoveEmployeeModal({ employee, organizationId, open, onOpenChange }) {
   const queryClient = useQueryClient();
@@ -27,15 +26,9 @@ export default function RemoveEmployeeModal({ employee, organizationId, open, on
 
     setWorking(true);
     try {
-      await base44.entities.Employee.delete(employee.directory_id);
-
-      // Clear any invite traces so they don't reappear in the directory
-      const org = await base44.entities.Organization.get(organizationId);
-      await runOrganizationCommand('update', { changes: {
-        member_emails: (org.member_emails || []).filter(e => e?.toLowerCase() !== email),
-        pending_invites: (org.pending_invites || []).filter(p => p.email?.toLowerCase() !== email),
-      } });
-
+      await base44.functions.invoke('employeeCommand', { action: 'remove', email });
+      queryClient.invalidateQueries({ queryKey: ['org-seat-count'] });
+      queryClient.invalidateQueries({ queryKey: ['my-org'] });
       queryClient.invalidateQueries({ queryKey: ['employees', organizationId] });
       toast.success(`${employee.full_name || employee.email} removed from the team`);
       onOpenChange(false);
@@ -51,7 +44,7 @@ export default function RemoveEmployeeModal({ employee, organizationId, open, on
         <DialogHeader>
           <DialogTitle>Remove Employee</DialogTitle>
           <DialogDescription>
-            This removes {employee?.full_name || employee?.email} from the team directory.
+            This removes {employee?.full_name || employee?.email} from the team directory and revokes workspace access. The employee record is archived.
             Enter the employee email to confirm this action.
           </DialogDescription>
         </DialogHeader>

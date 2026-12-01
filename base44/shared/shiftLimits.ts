@@ -1,3 +1,4 @@
+import { breakMinutesAt } from './timeCalculation.ts';
 // Shared shift-limit rules. Mirrors src/lib/shiftLimits.js so the scheduled
 // sweep and the in-app reminder always agree on when a shift should end.
 
@@ -13,7 +14,7 @@ export function shiftLimitHours(entry: any): number {
 export function elapsedHours(entry: any, now: Date = new Date()): number {
   if (!entry?.clock_in) return 0;
   const ms = now.getTime() - new Date(entry.clock_in).getTime();
-  return ms / 3600000 - (entry.break_minutes || 0) / 60;
+  return ms / 3600000 - breakMinutesAt(entry, now) / 60;
 }
 
 // The instant an entry should have been closed at, given its limit.

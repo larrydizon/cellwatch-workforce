@@ -1,4 +1,6 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { requireMembership } from '../../shared/membership.ts';
+import { readAll } from '../../shared/pagination.ts';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 import { normalizePlan, planSeatLimit } from '../../shared/plans.ts';
 import { seedDefaultLevels, promoteWorkspaceAdmin } from '../../shared/workspaceAdmin.ts';
 import { seedStarterForms } from '../../shared/starterForms.ts';
@@ -32,7 +34,9 @@ const sameEmail = (value: any, email: string) => String(value || '').toLowerCase
 // invitation, a recorded membership, or a directory entry an administrator
 // added. Newest company first when someone appears more than once.
 async function findInvitedOrganization(svc: any, email: string) {
-  const organizations = listItems(await svc.entities.Organization.list('-created_date', 500));
+  const archived = await readAll(svc.entities.Employee, {email, is_active: false});
+  const blocked = new Set(archived.map((e: any) => e.organization_id));
+  const organizations = (await readAll(svc.entities.Organization, {}, '-created_date')).filter((o: any) => !blocked.has(o.id));
   const invited = organizations.find((item: any) =>
     (item.pending_invites || []).some((invite: any) => sameEmail(invite?.email, email))
   );
@@ -41,8 +45,8 @@ async function findInvitedOrganization(svc: any, email: string) {
     (item.member_emails || []).some((value: any) => sameEmail(value, email))
   );
   if (member) return member;
-  const records = listItems(await svc.entities.Employee.filter({ email }, '-created_date', 5));
-  const record = records.find((item: any) => item?.organization_id);
+  const records = listItems(await svc.entities.Employee.filter({ email, is_active: { $ne: false } }, '-created_date', 5));
+  const record = records.find((item: any) => item?.organization_id && !blocked.has(item.organization_id));
   if (!record) return null;
   const known = organizations.find((item: any) => item.id === record.organization_id);
   if (known) return known;
@@ -72,6 +76,7 @@ export default async function (req: Request): Promise<Response> {
       // nobody can point their own account at another workspace.
       await svc.entities.User.update(user.id, {
         organization_id: organization.id,
+        role: invite?.role === 'admin' ? 'admin' : 'user',
         ...(invite ? {
           phone: invite.phone || '',
           position: invite.position || '',
@@ -137,7 +142,7 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (!user.organization_id) return Response.json({ error: 'Organization required' }, { status: 400 });
-    const organization: any = await svc.entities.Organization.get(user.organization_id);
+    const organization: any = await requireMembership(svc, user);
     const owner = organization?.owner_email?.toLowerCase();
     const email = user.email.toLowerCase();
     const isMember = owner === email || (organization?.member_emails || []).map((item: string) => item.toLowerCase()).includes(email);
@@ -186,6 +191,6 @@ export default async function (req: Request): Promise<Response> {
     const updated = await svc.entities.Organization.update(organization.id, changes);
     return Response.json({ organization: updated });
   } catch (error: any) {
-    return Response.json({ error: error?.message || 'Request failed' }, { status: 500 });
+    return Response.json({ error: error?.message || 'Request failed' }, { status: error.status || 500 });
   }
 }

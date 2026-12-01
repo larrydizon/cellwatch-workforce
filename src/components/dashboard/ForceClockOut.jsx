@@ -17,7 +17,7 @@ export default function ForceClockOut({ timeEntries = [] }) {
   const active = timeEntries.filter(t => t.status === 'active');
 
   const forceClockOutMutation = useMutation({
-    mutationFn: (entry) =>
+    mutationFn: /** @param {any} entry */ (entry) =>
       runTimeEntryCommand('admin_clock_out', {
         entry_id: entry.id,
         clock_out_lat: entry.clock_in_lat,
@@ -31,7 +31,7 @@ export default function ForceClockOut({ timeEntries = [] }) {
   });
 
   const forceAllMutation = useMutation({
-    mutationFn: async (entries) => {
+    mutationFn: /** @param {any[]} entries */ async (entries) => {
       await Promise.all(entries.map(entry =>
         runTimeEntryCommand('admin_clock_out', { entry_id: entry.id })
       ));

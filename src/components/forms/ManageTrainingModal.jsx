@@ -52,7 +52,7 @@ export default function ManageTrainingModal({ open, onOpenChange, user, editingT
   }, [open, editingTraining]);
 
   const saveMutation = useMutation({
-    mutationFn: (data) => editingTraining
+    mutationFn: /** @param {any} data */ (data) => editingTraining
       ? base44.entities.Training.update(editingTraining.id, data)
       : base44.entities.Training.create(data),
     onSuccess: () => {

@@ -22,8 +22,8 @@ export default function DailyReportModal({
   filedBy,
   allowDateChange = false,
   defaultJob = null,
-  note,
-  onSubmitted,
+  note = undefined,
+  onSubmitted = undefined,
 }) {
   const queryClient = useQueryClient();
   const [employeeEmail, setEmployeeEmail] = useState('');
@@ -57,7 +57,7 @@ export default function DailyReportModal({
     setEntries(list => list.map((e, i) => (i === index ? { ...e, ...patch } : e)));
 
   const submitMutation = useMutation({
-    mutationFn: (data) => base44.entities.DailyReport.create(data),
+    mutationFn: /** @param {any} data */ (data) => base44.entities.DailyReport.create(data),
     onSuccess: (report) => {
       queryClient.invalidateQueries({ queryKey: ['daily-reports'] });
       queryClient.invalidateQueries({ queryKey: ['today-daily-report'] });

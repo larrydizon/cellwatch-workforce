@@ -19,7 +19,7 @@ const statusColors = {
 };
 
 export default function Billing() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const queryClient = useQueryClient();
   const [subscribing, setSubscribing] = useState(null);
   const [openingPortal, setOpeningPortal] = useState(false);

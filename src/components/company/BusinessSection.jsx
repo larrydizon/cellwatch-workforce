@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Briefcase } from 'lucide-react';
 import ProfileField from './ProfileField';
 
-export default function BusinessSection({ form, set, disabled }) {
+export default function BusinessSection({ form, set, disabled = false }) {
   return (
     <Card>
       <CardHeader>

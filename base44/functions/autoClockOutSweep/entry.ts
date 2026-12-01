@@ -1,5 +1,8 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
-import { shiftLimitHours, elapsedHours, scheduledClockOut, SHIFT_LIMIT_HOURS } from '../../shared/shiftLimits.ts';
+import { closeTimeEntry } from '../../shared/timeCalculation.ts';
+import { maintenanceScope } from '../../shared/maintenance.ts';
+import { readAll } from '../../shared/pagination.ts';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
+import { shiftLimitHours, elapsedHours, scheduledClockOut } from '../../shared/shiftLimits.ts';
 import { writeAudit } from '../../shared/audit.ts';
 
 // Closes any shift left open past its limit, even when the employee's browser is
@@ -10,30 +13,22 @@ export default async function (req: Request): Promise<Response> {
 
     // Fail closed: service-role work must never be reachable anonymously.
     const user: any = await base44.auth.me().catch(() => null);
-    if (!user || user.role !== 'admin') {
-      return Response.json({ error: 'Forbidden' }, { status: 403 });
-    }
+
 
     const svc = base44.asServiceRole;
+    const scope = await maintenanceScope(svc, user);
     const now = new Date();
     const closed: any[] = [];
 
-    let cursor: string | undefined = undefined;
-    do {
-      const page = await svc.entities.TimeEntry.filter({ status: 'active' }, { limit: 200, cursor });
-      for (const entry of page.items || []) {
+    const entries = await readAll(svc.entities.TimeEntry, {status: 'active', ...scope});
+      for (const entry of entries) {
         if (!entry.clock_in) continue;
         const limit = shiftLimitHours(entry);
         if (elapsedHours(entry, now) < limit) continue;
 
         const clockOut = scheduledClockOut(entry);
         await svc.entities.TimeEntry.update(entry.id, {
-          clock_out: clockOut.toISOString(),
-          clock_out_lat: entry.clock_in_lat,
-          clock_out_lng: entry.clock_in_lng,
-          status: 'pending_approval',
-          total_hours: limit,
-          is_overtime: limit > SHIFT_LIMIT_HOURS,
+          ...closeTimeEntry(entry, clockOut),
           notes: `Auto clocked out after ${limit} hours`,
         });
 
@@ -61,11 +56,10 @@ export default async function (req: Request): Promise<Response> {
           } catch { /* notification is best-effort */ }
         }
       }
-      cursor = page.has_more ? page.next_cursor : undefined;
-    } while (cursor);
+
 
     return Response.json({ closed: closed.length, checked_at: now.toISOString() });
   } catch (error: any) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return Response.json({ error: error.message }, { status: error.status || 500 });
   }
 }

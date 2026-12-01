@@ -14,7 +14,7 @@ const TOGGLES = [
 ];
 
 // Organization Rules & Settings quick toggles — persisted on the Organization.
-export default function QuickTogglesPanel({ organizationId, settings, actorEmail, disabled }) {
+export default function QuickTogglesPanel({ organizationId, settings, actorEmail, disabled = false }) {
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(null);
 

@@ -3,8 +3,9 @@ import * as SeparatorPrimitive from "@radix-ui/react-separator"
 
 import { cn } from "@/lib/utils"
 
-const Separator = React.forwardRef((
-  { className, orientation = "horizontal", decorative = true, ...props },
+const Separator = React.forwardRef(/** @param {import("react").ComponentPropsWithoutRef<typeof SeparatorPrimitive.Root> & { decorative?: any }} props */
+(
+  { className = "", orientation = "horizontal", decorative = true, ...props },
   ref
 ) => (
   <SeparatorPrimitive.Root

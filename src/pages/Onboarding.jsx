@@ -64,7 +64,7 @@ export default function Onboarding() {
       if (u?.organization_id) { navigate('/dashboard', { replace: true }); return; }
       joinInvitedCompany();
     }).catch(() => {
-      base44.auth.redirectToLogin();
+      base44.auth.redirectToLogin(window.location.href);
     });
   }, []);
 

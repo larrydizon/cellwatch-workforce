@@ -1,3 +1,4 @@
+import { readAll } from '@/lib/readAll';
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -20,7 +21,7 @@ import usePresenceChecks from '@/hooks/usePresenceChecks';
 import ShiftTrackingStatus from '@/components/timeclock/ShiftTrackingStatus';
 
 export default function TimeClock() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const { consentGiven } = useLocationConsent();
   const orgState = useOrganization(user);
   // Nothing location-related runs without one-time consent, and never when the
@@ -67,14 +68,14 @@ export default function TimeClock() {
   // Load active forms (used to resolve both general pre-start forms and assigned forms)
   const { data: allForms = [] } = useQuery({
     queryKey: ['clockin-required-forms'],
-    queryFn: () => base44.entities.FormTemplate.filter({ is_active: true }, 'title', 100),
+    queryFn: () => readAll(base44.entities.FormTemplate, { is_active: true }, 'title'),
     enabled: !activeEntry,
   });
 
   // Forms assigned directly to this employee that are still pending
   const { data: myAssignments = [] } = useQuery({
     queryKey: ['clockin-assignments', user?.email],
-    queryFn: () => base44.entities.FormAssignment.filter({ employee_email: user.email, status: 'pending' }, '-assigned_at', 100),
+    queryFn: () => readAll(base44.entities.FormAssignment, { employee_email: user.email, status: { $in: ['pending', 'overdue'] } }, '-assigned_at'),
     enabled: !!user?.email && !activeEntry,
   });
 
@@ -91,7 +92,7 @@ export default function TimeClock() {
   // Only forms assigned directly to this employee block clock-in. Induction and
   // training forms are tasks to complete, not clock-in gates.
   const requiredForms = myAssignments
-    .filter(a => a.status === 'pending')
+    .filter(a => ['pending', 'overdue'].includes(a.status))
     .map(a => prestartForms.find(f => f.id === a.form_template_id))
     .filter(f => f && f.form_type !== 'induction');
 
@@ -409,15 +410,13 @@ export default function TimeClock() {
           </div>
         )}
       </div>
-      {isAdmin && <AdminClockPanel user={user} />}
+      {isAdmin && <AdminClockPanel />}
 
       {showPreStartForms && requiredForms.length > 0 && (
         <PreStartFormModal
           forms={requiredForms}
-          user={user}
           assignments={myAssignments}
           jobId={selectedJob || undefined}
-          jobTitle={jobs.find(j => j.id === selectedJob)?.title}
           open={showPreStartForms}
           onOpenChange={setShowPreStartForms}
           onAllCompleted={completePreStartCheck}

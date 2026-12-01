@@ -17,7 +17,7 @@ export default function useOrganization(user) {
 
   const { data: seatCount = 0 } = useQuery({
     queryKey: ['org-seat-count', orgId],
-    queryFn: () => base44.entities.Employee.count({ organization_id: orgId }),
+    queryFn: () => base44.entities.Employee.count({ organization_id: orgId, is_active: { $ne: false } }),
     enabled: !!orgId,
   });
 

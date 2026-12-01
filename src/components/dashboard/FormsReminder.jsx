@@ -1,3 +1,4 @@
+import { readAll } from '@/lib/readAll';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -7,8 +8,8 @@ import moment from 'moment';
 
 export default function FormsReminder({ user }) {
   const { data: assignments = [] } = useQuery({
-    queryKey: ['my-assignments', user?.email],
-    queryFn: () => base44.entities.FormAssignment.filter({ employee_email: user.email, status: 'pending' }, '-assigned_at', 50),
+    queryKey: ['my-outstanding-assignments', user?.email],
+    queryFn: () => readAll(base44.entities.FormAssignment, { employee_email: user.email, status: { $in: ['pending', 'overdue'] } }, '-assigned_at'),
     enabled: !!user?.email,
   });
 

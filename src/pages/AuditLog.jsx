@@ -3,7 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import AuditFeed from '@/components/audit/AuditFeed';
 
 export default function AuditLog() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
 
   return (
     <div className="space-y-6">

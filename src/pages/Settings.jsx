@@ -35,7 +35,7 @@ const PRESENCE_INTERVAL_OPTIONS = [
 ];
 
 export default function Settings() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const queryClient = useQueryClient();
   const orgState = useOrganization(user);
   const [saving, setSaving] = useState(null);
@@ -69,7 +69,7 @@ export default function Settings() {
     setSaving(null);
   };
 
-  const Toggle = ({ settingKey, label, hint }) => (
+  const Toggle = ({ settingKey, label, hint = undefined }) => (
     <div className="flex items-center justify-between gap-4">
       <div>
         <Label>{label}</Label>

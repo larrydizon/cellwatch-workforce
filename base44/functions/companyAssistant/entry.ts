@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { requireMembership } from '../../shared/membership.ts';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 
 // Company-scoped AI assistant for admins.
 // Every read is filtered to the caller's own organization, and the model only
@@ -79,6 +80,7 @@ export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
     const user: any = await base44.auth.me().catch(() => null);
+    await requireMembership(base44.asServiceRole, user);
     if (!user) return Response.json({ error: 'Sign in to continue' }, { status: 401 });
     if (!ADMIN_ROLES.has(String(user.role || ''))) {
       return Response.json({ error: 'The company assistant is for company admins' }, { status: 403 });
@@ -232,6 +234,6 @@ ${question}`;
     });
   } catch (error: any) {
     console.error('companyAssistant failed', error?.message);
-    return Response.json({ error: error?.message || 'The assistant is unavailable right now' }, { status: 500 });
+    return Response.json({ error: error?.message || 'The assistant is unavailable right now' }, { status: error.status || 500 });
   }
 }

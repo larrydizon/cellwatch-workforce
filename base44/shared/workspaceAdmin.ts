@@ -58,6 +58,8 @@ export async function promoteWorkspaceAdmin(
   const accountId = userId || entry?.user_id;
 
   if (accountId) {
+    const account = await svc.entities.User.get(accountId);
+    if (!account || String(account.email || '').trim().toLowerCase() !== target || (account.organization_id && account.organization_id !== organizationId)) throw new Error('Account does not belong to this workspace');
     await svc.entities.User.update(accountId, { role: 'admin', user_level: ADMIN_LEVEL });
   }
   if (entry) {

@@ -1,3 +1,4 @@
+import { readAll } from '@/lib/readAll';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -18,7 +19,7 @@ export default function EmployeeFormsModal({ employee, open, onOpenChange }) {
 
   const { data: assignments = [] } = useQuery({
     queryKey: ['employee-assignments', employee?.email],
-    queryFn: () => base44.entities.FormAssignment.filter({ employee_email: employee.email }, '-assigned_at', 100),
+    queryFn: () => readAll(base44.entities.FormAssignment, { employee_email: employee.email }, '-assigned_at'),
     enabled: !!employee?.email && open,
   });
 
@@ -34,7 +35,7 @@ export default function EmployeeFormsModal({ employee, open, onOpenChange }) {
     enabled: !!employee?.email && open,
   });
 
-  const pending = assignments.filter(a => a.status === 'pending');
+  const pending = assignments.filter(a => ['pending', 'overdue'].includes(a.status));
   const completed = assignments.filter(a => a.status === 'completed');
 
   const tabs = [

@@ -5,7 +5,7 @@ import AssistantChat from '@/components/assistant/AssistantChat';
 import KnowledgeSourcesPanel from '@/components/assistant/KnowledgeSourcesPanel';
 
 export default function CompanyAssistant() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const isAdmin = ['admin', 'operations_manager'].includes(user?.role);
 
   if (!isAdmin) {

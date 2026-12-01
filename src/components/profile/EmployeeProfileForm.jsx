@@ -54,9 +54,6 @@ export default function EmployeeProfileForm({ targetUser, viewer, onSaved }) {
       const level = levels.find(l => l.value === form.user_level);
       // Administrator access follows the chosen user level
       const roleChange = canEditAdminFields && level ? { role: level.is_admin ? 'admin' : 'user' } : {};
-      if (isSelf) {
-        await base44.auth.updateMe(payload);
-      }
       // The server keeps the directory and any linked account in step.
       const accountId = isSelf ? targetUser.id : (targetUser.user_id || null);
       await syncEmployeeRecord({ ...targetUser, ...payload, ...roleChange }, viewer?.organization_id, accountId);

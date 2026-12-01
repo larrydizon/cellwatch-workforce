@@ -17,7 +17,7 @@ const SMS_RESEND_SECONDS = 30;
 // The helper also offers session.forgetDevices(code, method) for a "forget remembered devices" control.
 export default function MfaManage({ session, returnTo }) {
   const [status, setStatus] = useState(null);
-  const [view, setView] = useState({ name: "list" });
+  const [view, setView] = useState(/** @type {{name: string, method?: string}} */ ({ name: "list" }));
   const [error, setError] = useState(null);
 
   const load = async () => {
@@ -42,7 +42,7 @@ export default function MfaManage({ session, returnTo }) {
         <div className="space-y-4">
           <MfaNotice error={error} signInPath="/mfa" />
           {!status && !error && <Loader2 className="mx-auto w-6 h-6 animate-spin text-muted-foreground" />}
-          {status && METHODS.map(({ id, name, icon: Icon, description }) => {
+          {status && METHODS.map(({ id, name, icon: Icon, description = undefined }) => {
             const enrolled = status.methods.includes(id);
             return (
               <div key={id} className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4">

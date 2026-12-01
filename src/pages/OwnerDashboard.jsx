@@ -21,7 +21,7 @@ export default function OwnerDashboard() {
     refetchIntervalInBackground: false,
   });
 
-  const status = error?.response?.status;
+  const status = (/** @type {import("axios").AxiosError<{error?: string}>} */ (error))?.response?.status;
   if (status === 401 || status === 403) {
     return <OwnerAccessDenied signedOut={status === 401} />;
   }
@@ -58,7 +58,7 @@ export default function OwnerDashboard() {
       <main className="max-w-7xl mx-auto px-6 py-6 space-y-5">
         {error && status !== 401 && status !== 403 && (
           <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            {error.response?.data?.error || 'Could not load the dashboard. Try refreshing.'}
+            {(/** @type {import("axios").AxiosError<{error?: string}>} */ (error)).response?.data?.error || 'Could not load the dashboard. Try refreshing.'}
           </div>
         )}
 

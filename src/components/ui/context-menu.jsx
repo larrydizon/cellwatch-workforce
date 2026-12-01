@@ -16,7 +16,8 @@ const ContextMenuSub = ContextMenuPrimitive.Sub
 
 const ContextMenuRadioGroup = ContextMenuPrimitive.RadioGroup
 
-const ContextMenuSubTrigger = React.forwardRef(({ className, inset, children, ...props }, ref) => (
+const ContextMenuSubTrigger = React.forwardRef(/** @param {import("react").ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubTrigger> & { inset?: boolean }} props */
+({ className = "", inset, children, ...props }, ref) => (
   <ContextMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
@@ -31,7 +32,8 @@ const ContextMenuSubTrigger = React.forwardRef(({ className, inset, children, ..
 ))
 ContextMenuSubTrigger.displayName = ContextMenuPrimitive.SubTrigger.displayName
 
-const ContextMenuSubContent = React.forwardRef(({ className, ...props }, ref) => (
+const ContextMenuSubContent = React.forwardRef(/** @param {import("react").ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubContent>} props */
+({ className = "", ...props }, ref) => (
   <ContextMenuPrimitive.SubContent
     ref={ref}
     className={cn(
@@ -42,7 +44,8 @@ const ContextMenuSubContent = React.forwardRef(({ className, ...props }, ref) =>
 ))
 ContextMenuSubContent.displayName = ContextMenuPrimitive.SubContent.displayName
 
-const ContextMenuContent = React.forwardRef(({ className, ...props }, ref) => (
+const ContextMenuContent = React.forwardRef(/** @param {import("react").ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Content>} props */
+({ className = "", ...props }, ref) => (
   <ContextMenuPrimitive.Portal>
     <ContextMenuPrimitive.Content
       ref={ref}
@@ -55,7 +58,8 @@ const ContextMenuContent = React.forwardRef(({ className, ...props }, ref) => (
 ))
 ContextMenuContent.displayName = ContextMenuPrimitive.Content.displayName
 
-const ContextMenuItem = React.forwardRef(({ className, inset, ...props }, ref) => (
+const ContextMenuItem = React.forwardRef(/** @param {import("react").ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Item> & { inset?: boolean }} props */
+({ className = "", inset, ...props }, ref) => (
   <ContextMenuPrimitive.Item
     ref={ref}
     className={cn(
@@ -67,7 +71,8 @@ const ContextMenuItem = React.forwardRef(({ className, inset, ...props }, ref) =
 ))
 ContextMenuItem.displayName = ContextMenuPrimitive.Item.displayName
 
-const ContextMenuCheckboxItem = React.forwardRef(({ className, children, checked, ...props }, ref) => (
+const ContextMenuCheckboxItem = React.forwardRef(/** @param {import("react").ComponentPropsWithoutRef<typeof ContextMenuPrimitive.CheckboxItem>} props */
+({ className = "", children, checked, ...props }, ref) => (
   <ContextMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
@@ -87,7 +92,8 @@ const ContextMenuCheckboxItem = React.forwardRef(({ className, children, checked
 ContextMenuCheckboxItem.displayName =
   ContextMenuPrimitive.CheckboxItem.displayName
 
-const ContextMenuRadioItem = React.forwardRef(({ className, children, ...props }, ref) => (
+const ContextMenuRadioItem = React.forwardRef(/** @param {import("react").ComponentPropsWithoutRef<typeof ContextMenuPrimitive.RadioItem>} props */
+({ className = "", children, ...props }, ref) => (
   <ContextMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
@@ -105,7 +111,8 @@ const ContextMenuRadioItem = React.forwardRef(({ className, children, ...props }
 ))
 ContextMenuRadioItem.displayName = ContextMenuPrimitive.RadioItem.displayName
 
-const ContextMenuLabel = React.forwardRef(({ className, inset, ...props }, ref) => (
+const ContextMenuLabel = React.forwardRef(/** @param {import("react").ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Label> & { inset?: boolean }} props */
+({ className = "", inset, ...props }, ref) => (
   <ContextMenuPrimitive.Label
     ref={ref}
     className={cn(
@@ -117,7 +124,8 @@ const ContextMenuLabel = React.forwardRef(({ className, inset, ...props }, ref) 
 ))
 ContextMenuLabel.displayName = ContextMenuPrimitive.Label.displayName
 
-const ContextMenuSeparator = React.forwardRef(({ className, ...props }, ref) => (
+const ContextMenuSeparator = React.forwardRef(/** @param {import("react").ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Separator>} props */
+({ className = "", ...props }, ref) => (
   <ContextMenuPrimitive.Separator
     ref={ref}
     className={cn("-mx-1 my-1 h-px bg-border", className)}
@@ -126,7 +134,7 @@ const ContextMenuSeparator = React.forwardRef(({ className, ...props }, ref) => 
 ContextMenuSeparator.displayName = ContextMenuPrimitive.Separator.displayName
 
 const ContextMenuShortcut = ({
-  className,
+  className = "",
   ...props
 }) => {
   return (

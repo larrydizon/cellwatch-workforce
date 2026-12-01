@@ -28,7 +28,7 @@ const statusBadge = {
 };
 
 export default function Leave() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const queryClient = useQueryClient();
   const [applyOpen, setApplyOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -75,7 +75,7 @@ export default function Leave() {
   });
 
   const reviewMutation = useMutation({
-    mutationFn: ({ id, status }) =>
+    mutationFn: /** @param {any} input */ ({ id, status }) =>
       base44.entities.LeaveRequest.update(id, {
         status,
         admin_notes: adminNotes,

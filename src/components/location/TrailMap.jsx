@@ -34,7 +34,9 @@ function FlyTo({ point }) {
 
 // The day's readings drawn as one connected path with a distinct start and end.
 export default function TrailMap({ points = [], focusPoint = null }) {
+  /** @type {import("leaflet").LatLngTuple[]} */
   const coords = points.map((p) => [p.latitude, p.longitude]);
+  /** @type {import("leaflet").LatLngTuple} */
   const center = coords.length ? coords[coords.length - 1] : [-40.9006, 174.886];
 
   return (

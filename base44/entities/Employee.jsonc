@@ -163,40 +163,19 @@
       ]
     },
     "create": {
-      "$and": [
-        {
-          "data.organization_id": "{{user.data.organization_id}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
     },
     "update": {
-      "$and": [
-        {
-          "data.organization_id": "{{user.data.organization_id}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
     },
     "delete": {
-      "$and": [
-        {
-          "data.organization_id": "{{user.data.organization_id}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
     }
   }
 }

@@ -5,7 +5,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Phone } from 'lucide-react';
 import ProfileField from './ProfileField';
 
-export default function ContactSection({ form, set, disabled }) {
+export default function ContactSection({ form, set, disabled = false }) {
   return (
     <Card>
       <CardHeader>

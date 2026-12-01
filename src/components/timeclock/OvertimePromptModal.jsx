@@ -39,7 +39,7 @@ export default function OvertimePromptModal({ entry }) {
   }, [open, entry?.id]);
 
   const decideMutation = useMutation({
-    mutationFn: (data) => runTimeEntryCommand('overtime_decision', { entry_id: entry.id, ...data }),
+    mutationFn: /** @param {any} data */ (data) => runTimeEntryCommand('overtime_decision', { entry_id: entry.id, ...data }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['overtime-prompt-entry'] });
       queryClient.invalidateQueries({ queryKey: ['auto-clockout-active'] });

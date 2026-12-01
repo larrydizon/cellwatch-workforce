@@ -19,7 +19,7 @@ const typeIcons = {
 };
 
 export default function Notifications() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const queryClient = useQueryClient();
 
   const { data: notifications = [] } = useQuery({
@@ -29,7 +29,7 @@ export default function Notifications() {
   });
 
   const markReadMutation = useMutation({
-    mutationFn: (id) => base44.entities.Notification.update(id, { is_read: true }),
+    mutationFn: /** @param {string} id */ (id) => base44.entities.Notification.update(id, { is_read: true }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 

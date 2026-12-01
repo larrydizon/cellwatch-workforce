@@ -1,3 +1,4 @@
+import { readAll } from '@/lib/readAll';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -18,7 +19,7 @@ const typeLabels = {
 const trainingTypeLabels = { certificate: 'Certificate', training: 'Training', induction: 'Induction', ticket: 'Ticket / Licence' };
 
 export default function MyForms() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const isAdmin = ['admin', 'operations_manager', 'supervisor'].includes(user?.role);
   const [tab, setTab] = useState('assigned');
   const [term, setTerm] = useState('');
@@ -28,13 +29,13 @@ export default function MyForms() {
 
   const { data: myAssignments = [] } = useQuery({
     queryKey: ['my-assignments', user?.email],
-    queryFn: () => base44.entities.FormAssignment.filter({ employee_email: user.email }, '-assigned_at', 100),
+    queryFn: () => readAll(base44.entities.FormAssignment, { employee_email: user.email }, '-assigned_at'),
     enabled: !!user?.email,
   });
 
   const { data: allForms = [] } = useQuery({
     queryKey: ['form-templates'],
-    queryFn: () => base44.entities.FormTemplate.filter({ is_active: true }, 'title', 200),
+    queryFn: () => readAll(base44.entities.FormTemplate, { is_active: true }, 'title'),
   });
 
   const { data: mySubmissions = [] } = useQuery({
@@ -49,7 +50,7 @@ export default function MyForms() {
     enabled: !!user?.email,
   });
 
-  const pendingAssignments = myAssignments.filter(a => a.status === 'pending');
+  const pendingAssignments = myAssignments.filter(a => ['pending', 'overdue'].includes(a.status));
   const completedAssignments = myAssignments.filter(a => a.status === 'completed');
 
   // Search narrows whatever tab is open, without another round trip.
@@ -233,7 +234,6 @@ export default function MyForms() {
         <CompleteFormModal
           form={completing.form}
           assignment={completing.assignment}
-          user={user}
           open={!!completing}
           onOpenChange={(v) => { if (!v) setCompleting(null); }}
         />

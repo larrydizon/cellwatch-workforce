@@ -25,7 +25,7 @@ export default function AutomatedActionsPanel({ organizationId }) {
     enabled: !!organizationId,
   });
 
-  const rows = auditRows.rows || [];
+  const rows = Array.isArray(auditRows) ? auditRows : auditRows.rows || [];
   const countFor = (action) => rows.find((r) => r.action === action)?.count || 0;
 
   const items = [

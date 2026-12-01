@@ -1,4 +1,7 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { requireMembership } from '../../shared/membership.ts';
+import { readAll } from '../../shared/pagination.ts';
+import { closeTimeEntry } from '../../shared/timeCalculation.ts';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 import { SHIFT_LIMIT_HOURS } from '../../shared/shiftLimits.ts';
 import { writeAudit } from '../../shared/audit.ts';
 import { isWorkspaceReadOnly } from '../../shared/access.ts';
@@ -42,6 +45,7 @@ export default async function (req: Request): Promise<Response> {
     const action = String(body.action || '');
     const isManager = MANAGER_ROLES.has(user.role);
     const svc = base44.asServiceRole;
+    await requireMembership(svc, user);
 
     const getEntry = async () => {
       if (!body.entry_id) throw new Error('Entry ID is required');
@@ -90,16 +94,16 @@ export default async function (req: Request): Promise<Response> {
       // Mandatory pre-start forms are enforced here as well as in the screen, so a
       // shift cannot begin without the safety check the workspace requires.
       if (!actingForAnother) {
-        const assignments = listItems(await svc.entities.FormAssignment.filter({
+        const assignments = await readAll(svc.entities.FormAssignment, {
           organization_id: user.organization_id,
           employee_email: employeeEmail,
-          status: 'pending',
-        }, { limit: 50 }));
+          status: { $in: ['pending', 'overdue'] },
+        });
         if (assignments.length) {
-          const templates = listItems(await svc.entities.FormTemplate.filter({
+          const templates = await readAll(svc.entities.FormTemplate, {
             organization_id: user.organization_id,
             require_before_clockin: true,
-          }, { limit: 100 }));
+          });
           const blocking = new Set(
             templates
               .filter((template: any) => template.form_type !== 'induction')
@@ -136,14 +140,8 @@ export default async function (req: Request): Promise<Response> {
       if (action === 'admin_clock_out' && !isManager) return fail('Manager access required', 403);
       if (entry.status !== 'active') return fail('Entry is not active', 409);
       const clockOut = new Date();
-      const breakMinutes = boundedNumber(entry.break_minutes, 0, MAX_BREAK_MINUTES);
-      const elapsed = Math.max(0, (clockOut.getTime() - new Date(entry.clock_in).getTime()) / 3600000 - breakMinutes / 60);
-      const totalHours = Math.round(Math.min(MAX_SHIFT_HOURS, elapsed) * 100) / 100;
       const updated = await svc.entities.TimeEntry.update(entry.id, {
-        clock_out: clockOut.toISOString(),
-        status: 'pending_approval',
-        total_hours: totalHours,
-        is_overtime: totalHours > SHIFT_LIMIT_HOURS,
+        ...closeTimeEntry(entry, clockOut),
         ...coordinates(body, 'clock_out'),
         ...(action === 'admin_clock_out' ? { notes: `Clocked out by ${user.email}` } : {}),
       });
@@ -225,6 +223,6 @@ export default async function (req: Request): Promise<Response> {
   } catch (error: any) {
     const message = error?.message || 'Request failed';
     const status = /not found/i.test(message) ? 404 : /required/i.test(message) ? 400 : 500;
-    return fail(message, status);
+    return fail(message, error.status || status);
   }
 }

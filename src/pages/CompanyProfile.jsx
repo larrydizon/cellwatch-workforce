@@ -8,7 +8,7 @@ import { isAdminUser } from '@/lib/employeeProfile';
 import CompanyProfileForm from '@/components/company/CompanyProfileForm';
 
 export default function CompanyProfile() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const orgState = useOrganization(user);
 
   const { data: levels = [] } = useQuery({

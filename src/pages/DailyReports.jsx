@@ -10,7 +10,7 @@ import DailyReportModal from '@/components/reports/DailyReportModal';
 import { isAdminUser } from '@/lib/employeeProfile';
 
 export default function DailyReports() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const [filingOpen, setFilingOpen] = useState(false);
   const [employeeFilter, setEmployeeFilter] = useState(' ');
 

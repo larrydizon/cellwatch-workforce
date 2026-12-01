@@ -10,7 +10,7 @@ export function companyInitials(name) {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
-export default function CompanyLogo({ org, className, textClassName }) {
+export default function CompanyLogo({ org, className = "", textClassName }) {
   const logo = org?.logo;
   return (
     <div className={cn('rounded-lg bg-primary flex items-center justify-center overflow-hidden flex-shrink-0', className)}>

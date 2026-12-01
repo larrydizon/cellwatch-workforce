@@ -1,3 +1,4 @@
+import { readAll } from '@/lib/readAll';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -22,7 +23,7 @@ const statusBadge = {
 };
 
 export default function Timesheets() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const [filter, setFilter] = useState('all');
   const [exportingPayroll, setExportingPayroll] = useState(false);
   const [adjusting, setAdjusting] = useState(null);
@@ -45,7 +46,7 @@ export default function Timesheets() {
   });
 
   const approveMutation = useMutation({
-    mutationFn: (id) => runTimeEntryCommand('approve', { entry_id: id }),
+    mutationFn: /** @param {string} id */ (id) => runTimeEntryCommand('approve', { entry_id: id }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['timesheets'] });
       toast.success('Timesheet approved');
@@ -53,7 +54,7 @@ export default function Timesheets() {
   });
 
   const rejectMutation = useMutation({
-    mutationFn: (id) => runTimeEntryCommand('reject', { entry_id: id }),
+    mutationFn: /** @param {string} id */ (id) => runTimeEntryCommand('reject', { entry_id: id }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['timesheets'] });
       toast.success('Timesheet rejected');
@@ -87,7 +88,7 @@ export default function Timesheets() {
   const exportPayroll = async () => {
     setExportingPayroll(true);
     try {
-      const approved = await base44.entities.TimeEntry.filter({ status: 'approved' }, '-created_date', 500);
+      const approved = await readAll(base44.entities.TimeEntry, { organization_id: user.organization_id, status: 'approved' }, '-created_date');
       if (approved.length === 0) {
         toast.error('No confirmed timesheets to export');
         return;

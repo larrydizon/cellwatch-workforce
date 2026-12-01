@@ -29,7 +29,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
     queryKey: ['org-seat-info', organizationId],
     queryFn: async () => {
       const org = await base44.entities.Organization.get(organizationId);
-      const used = await base44.entities.Employee.count({ organization_id: organizationId });
+      const used = await base44.entities.Employee.count({ organization_id: organizationId, is_active: { $ne: false } });
       return { limit: org.seat_limit ?? null, used };
     },
     enabled: !!organizationId && open,
@@ -54,8 +54,8 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
       // Seat limit is a hard block: the directory can never grow past the plan.
       const orgDoc = await base44.entities.Organization.get(organizationId);
       const seatLimit = orgDoc.seat_limit ?? null;
-      const seatCount = await base44.entities.Employee.count({ organization_id: organizationId });
-      const alreadyListed = await base44.entities.Employee.count({ organization_id: organizationId, email });
+      const seatCount = await base44.entities.Employee.count({ organization_id: organizationId, is_active: { $ne: false } });
+      const alreadyListed = await base44.entities.Employee.count({ organization_id: organizationId, email, is_active: { $ne: false } });
       if (seatLimit !== null && seatCount >= seatLimit && !alreadyListed) {
         toast.error(`All ${seatLimit} seats are in use. Upgrade your plan to add more employees.`);
         setSending(false);
@@ -83,6 +83,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
       // Add them to the team directory first, so they show up even if the invite cannot be sent
       await upsertDirectoryRecord(organizationId, email, {
         ...details,
+        is_active: true,
         full_name: form.full_name || existing?.full_name || email,
         role: appRole,
         user_level: form.user_level,
@@ -100,6 +101,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
           role: appRole,
           user_level: form.user_level,
           ...details,
+        is_active: true,
         }],
       } });
 

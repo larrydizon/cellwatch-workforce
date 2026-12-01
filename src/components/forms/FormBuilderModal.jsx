@@ -87,7 +87,7 @@ export default function FormBuilderModal({ open, onOpenChange, editingForm }) {
   };
 
   const saveMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: /** @param {any} data */ async (data) => {
       if (editingForm) return base44.entities.FormTemplate.update(editingForm.id, data);
       const me = await base44.auth.me();
       return base44.entities.FormTemplate.create({ ...data, organization_id: me.organization_id });

@@ -1,8 +1,8 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 import { writeAudit } from '../../shared/audit.ts';
 import { isWorkspaceReadOnly, seatLimitFor } from '../../shared/access.ts';
 
-const MANAGER_ROLES = new Set(['admin', 'operations_manager', 'supervisor']);
+import { MANAGER_ROLES, normalizeEmail, requireMembership, resolveEmployeeAccount, mergeCustomFields, accessError } from '../../shared/membership.ts';
 // Consent is personal: an employee records it for themselves, never for someone else.
 const CONSENT_FIELDS = [
   'location_consent', 'location_consent_at',
@@ -15,7 +15,7 @@ const SELF_FIELDS = new Set([
   ...CONSENT_FIELDS,
 ]);
 const MANAGER_FIELDS = new Set([
-  ...SELF_FIELDS, 'user_id', 'role', 'user_level', 'employment_type',
+  ...SELF_FIELDS, 'role', 'user_level', 'employment_type',
   'contract_type', 'ird_number', 'hourly_rate', 'overtime_multiplier',
   'daily_report_required', 'is_active',
   'office_remote', 'presence_camera', 'presence_location', 'presence_device',
@@ -55,18 +55,36 @@ export default async function (req: Request): Promise<Response> {
     if (requestedEmail !== user.email.toLowerCase()) {
       for (const key of CONSENT_FIELDS) delete fields[key];
     }
-    if (!isManager) fields.user_id = user.id;
+
     const svc = base44.asServiceRole;
+    const organization = await requireMembership(svc, user);
     const found: any = await svc.entities.Employee.filter({
       organization_id: user.organization_id,
       email: requestedEmail,
     }, { limit: 1 });
     const existing = (Array.isArray(found) ? found : found?.items || [])[0];
 
+    const account = await resolveEmployeeAccount(svc, user.organization_id, requestedEmail, existing);
+    if (body.action === 'remove' || fields.is_active === false) {
+      if (!isManager) throw accessError('Manager access required');
+      if (requestedEmail === normalizeEmail(organization.owner_email) || requestedEmail === normalizeEmail(user.email)) throw accessError('Cannot remove the owner or your own account', 409);
+      if (existing) await svc.entities.Employee.update(existing.id, {is_active: false, role: 'user', user_level: ''});
+      if (!existing) await svc.entities.Employee.create({organization_id: organization.id, email: requestedEmail, full_name: account?.full_name || requestedEmail, user_id: account?.id || '', is_active: false, role: 'user', user_level: ''});
+      if (account) await svc.entities.User.update(account.id, {organization_id: '', role: 'user', user_level: ''});
+      await svc.entities.Organization.update(organization.id, {
+        member_emails: (organization.member_emails || []).filter((e: any) => normalizeEmail(e) !== requestedEmail),
+        pending_invites: (organization.pending_invites || []).filter((i: any) => normalizeEmail(i.email) !== requestedEmail),
+      });
+      await writeAudit(base44, {organization_id: organization.id, actor_email: user.email, category: 'security', action: 'employee_access_revoked', target: requestedEmail});
+      return Response.json({removed: true});
+    }
+    if (existing?.is_active === false && !(isManager && fields.is_active === true)) throw accessError();
+    if (fields.role !== undefined && !['user', ...MANAGER_ROLES].includes(String(fields.role))) throw accessError('Invalid role', 400);
+    if (fields.custom_fields !== undefined) fields.custom_fields = await mergeCustomFields(svc, organization.id, existing?.custom_fields, fields.custom_fields, isManager);
     // Adding a person is a paid change: the workspace must be writable and have a
     // free seat. The screen blocks this too, but the server is what decides.
-    if (!existing) {
-      const organization: any = await svc.entities.Organization.get(user.organization_id).catch(() => null);
+    if (!existing || existing.is_active === false) {
+
       if (isWorkspaceReadOnly(organization)) {
         return Response.json(
           { error: 'This workspace is read-only until the subscription is renewed' },
@@ -75,7 +93,7 @@ export default async function (req: Request): Promise<Response> {
       }
       const limit = seatLimitFor(organization);
       if (limit !== null) {
-        const used = await svc.entities.Employee.count({ organization_id: user.organization_id });
+        const used = await svc.entities.Employee.count({ organization_id: user.organization_id, is_active: { $ne: false } });
         if (used >= limit) {
           return Response.json(
             { error: `All ${limit} seats on this plan are in use. Upgrade to add more people.` },
@@ -87,6 +105,7 @@ export default async function (req: Request): Promise<Response> {
 
     const payload = {
       ...fields,
+      user_id: account?.id || '',
       organization_id: user.organization_id,
       email: requestedEmail,
       full_name: String(fields.full_name || existing?.full_name || requestedEmail),
@@ -94,8 +113,8 @@ export default async function (req: Request): Promise<Response> {
     const entry = existing
       ? await svc.entities.Employee.update(existing.id, payload)
       : await svc.entities.Employee.create(payload);
-    if (isManager && existing?.user_id) {
-      await svc.entities.User.update(existing.user_id, cleanFields(fields, USER_FIELDS));
+    if (account) {
+      await svc.entities.User.update(account.id, cleanFields(fields, USER_FIELDS));
     }
 
     // A change of access level is a security event, so it is always recorded.
@@ -118,6 +137,6 @@ export default async function (req: Request): Promise<Response> {
     }
     return Response.json({ entry });
   } catch (error: any) {
-    return Response.json({ error: error?.message || 'Request failed' }, { status: 500 });
+    return Response.json({ error: error?.message || 'Request failed' }, { status: error.status || 500 });
   }
 }

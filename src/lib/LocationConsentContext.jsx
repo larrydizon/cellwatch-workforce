@@ -26,7 +26,7 @@ export function LocationConsentProvider({ user, children }) {
     base44.functions.invoke('employeeCommand', { fields });
 
   const mutation = useMutation({
-    mutationFn: (granted) => save({
+    mutationFn: /** @param {any} granted */ (granted) => save({
       location_consent: granted,
       location_consent_at: new Date().toISOString(),
     }),
@@ -34,7 +34,7 @@ export function LocationConsentProvider({ user, children }) {
   });
 
   const presenceMutation = useMutation({
-    mutationFn: (granted) => save({
+    mutationFn: /** @param {any} granted */ (granted) => save({
       presence_consent: granted,
       presence_consent_at: new Date().toISOString(),
     }),

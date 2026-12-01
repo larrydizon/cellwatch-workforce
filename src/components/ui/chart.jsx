@@ -22,7 +22,8 @@ function useChart() {
   return context
 }
 
-const ChartContainer = React.forwardRef(({ id, className, children, config, ...props }, ref) => {
+const ChartContainer = React.forwardRef(/** @param {import("react").ComponentPropsWithoutRef<"div"> & { config?: any }} props */
+({ id, className = "", children, config, ...props }, ref) => {
   const uniqueId = React.useId()
   const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`
 
@@ -79,11 +80,12 @@ return color ? `  --color-${key}: ${color};` : null
 
 const ChartTooltip = RechartsPrimitive.Tooltip
 
-const ChartTooltipContent = React.forwardRef((
+const ChartTooltipContent = React.forwardRef(/** @param {import("react").ComponentPropsWithoutRef<"div"> & { active?: any; payload?: any; indicator?: any; hideLabel?: boolean; hideIndicator?: boolean; label?: any; labelFormatter?: any; labelClassName?: any; formatter?: any; color?: any; nameKey?: any; labelKey?: any }} props */
+(
   {
     active,
     payload,
-    className,
+    className = "",
     indicator = "dot",
     hideLabel = false,
     hideIndicator = false,
@@ -216,8 +218,9 @@ ChartTooltipContent.displayName = "ChartTooltip"
 
 const ChartLegend = RechartsPrimitive.Legend
 
-const ChartLegendContent = React.forwardRef((
-  { className, hideIcon = false, payload, verticalAlign = "bottom", nameKey },
+const ChartLegendContent = React.forwardRef(/** @param {import("react").ComponentPropsWithoutRef<"div"> & { hideIcon?: boolean; payload?: any; verticalAlign?: any; nameKey?: any }} props */
+(
+  { className = "", hideIcon = false, payload, verticalAlign = "bottom", nameKey },
   ref
 ) => {
   const { config } = useChart()

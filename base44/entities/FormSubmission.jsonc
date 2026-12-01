@@ -73,37 +73,13 @@
     },
     "create": {
       "user_condition": {
-        "role": "forms_service"
+        "collaborator_role": "editor"
       }
     },
     "update": {
-      "$and": [
-        {
-          "data.organization_id": "{{user.data.organization_id}}"
-        },
-        {
-          "$or": [
-            {
-              "data.employee_email": "{{user.email}}"
-            },
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "role": "operations_manager"
-              }
-            },
-            {
-              "user_condition": {
-                "role": "supervisor"
-              }
-            }
-          ]
-        }
-      ]
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
     },
     "delete": {
       "$and": [

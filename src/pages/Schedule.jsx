@@ -61,7 +61,7 @@ export default function Schedule() {
   const orgUsers = users;
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Shift.create({ ...data, status: 'scheduled', organization_id: currentUser?.organization_id }),
+    mutationFn: /** @param {any} data */ (data) => base44.entities.Shift.create({ ...data, status: 'scheduled', organization_id: currentUser?.organization_id }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['shifts'] });
       setCreateOpen(false);

@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import moment from 'moment';
 import QuestionField from './QuestionField';
 
-export default function CompleteFormModal({ form, assignment, open, onOpenChange, onCompleted }) {
+export default function CompleteFormModal({ form, assignment, open, onOpenChange, onCompleted = undefined }) {
   const queryClient = useQueryClient();
   const [answers, setAnswers] = useState({});
   const questions = form?.questions || [];

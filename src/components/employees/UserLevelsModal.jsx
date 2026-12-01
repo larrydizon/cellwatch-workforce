@@ -22,7 +22,7 @@ export default function UserLevelsModal({ open, onOpenChange, organizationId }) 
   const closeForm = () => { setShowForm(false); setEditing(null); };
 
   const saveMutation = useMutation({
-    mutationFn: (data) => editing?.id
+    mutationFn: /** @param {any} data */ (data) => editing?.id
       ? base44.entities.UserLevel.update(editing.id, data)
       : base44.entities.UserLevel.create({ ...data, organization_id: organizationId }),
     onSuccess: () => {
@@ -34,7 +34,7 @@ export default function UserLevelsModal({ open, onOpenChange, organizationId }) 
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.UserLevel.delete(id),
+    mutationFn: /** @param {string} id */ (id) => base44.entities.UserLevel.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-levels', organizationId] });
       toast.success('Level removed');
