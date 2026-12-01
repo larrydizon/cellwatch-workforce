@@ -156,16 +156,18 @@ test('clock-in requires a job for workers, owners and manager-assisted shifts',a
  }
 });
 
-test('clock-in records the selected job and respects optional-job workspace settings',async()=>{
+test('clock-in accepts any workspace job and requires selection even with an old optional setting',async()=>{
  for(const action of ['clock_in','admin_clock_in']){
-  const f=fixture(action==='clock_in'?'worker':'boss',{Job:[{id:'job',organization_id:'a',title:'Install cabling',assigned_workers:['worker@a.test']}]});
+  const f=fixture(action==='clock_in'?'worker':'boss',{Job:[{id:'job',organization_id:'a',title:'Install cabling',assigned_workers:['someone-else@a.test'],open_to_all:false}]});
   const result=await f.invoke('timeEntryCommand',{action,employee_email:'worker@a.test',job_id:'job'});
   assert.equal(result.status,200);
   assert.equal(result.body.entry.job_id,'job');
   assert.equal(result.body.entry.job_title,'Install cabling');
   const optional=fixture(action==='clock_in'?'worker':'boss');
   optional.data.Organization[0].settings={require_job_clockin:false};
-  assert.equal((await optional.invoke('timeEntryCommand',{action,employee_email:'worker@a.test'})).status,200);
+  assert.equal((await optional.invoke('timeEntryCommand',{action,employee_email:'worker@a.test'})).status,409);
+  const foreign=fixture(action==='clock_in'?'worker':'boss',{Job:[{id:'foreign',organization_id:'b',title:'Other company job'}]});
+  assert.equal((await foreign.invoke('timeEntryCommand',{action,employee_email:'worker@a.test',job_id:'foreign'})).status,404);
  }
 });
 
