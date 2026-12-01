@@ -123,7 +123,7 @@ export default async function (req: Request): Promise<Response> {
 
       const settings = organization?.settings || {};
       // Job selection applies to self-service and manager-assisted clock-in.
-      if (settings.require_job_clockin !== false && !job) {
+      if (!job) {
         return fail('Select the job you are working on before clocking in', 409);
       }
 
