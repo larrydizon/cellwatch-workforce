@@ -134,6 +134,10 @@
       "minimum": 25,
       "maximum": 5000,
       "default": 150
+    },
+    "arrival_address": {
+      "type": "string",
+      "description": "Confirmed street address for the arrival radius centre"
     }
   },
   "required": [
