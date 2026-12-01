@@ -21,6 +21,7 @@ import usePresenceChecks from '@/hooks/usePresenceChecks';
 import ShiftTrackingStatus from '@/components/timeclock/ShiftTrackingStatus';
 import { clockInSite, distanceMetres } from '@/lib/geo';
 import { formTiming } from '@/lib/formTiming';
+import JobArrivalPrompt from '@/components/timeclock/JobArrivalPrompt';
 
 export default function TimeClock() {
   const { user } = /** @type {{ user: any }} */ (useOutletContext());
@@ -59,7 +60,7 @@ export default function TimeClock() {
     );
   }, [trackLocation, site?.lat, site?.lng]);
 
-  const { data: activeEntry } = useQuery({
+  const { data: activeEntry, isLoading: activeEntryLoading } = useQuery({
     queryKey: ['active-time-entry', user?.email],
     queryFn: async () => {
       if (!user?.email) return null;
@@ -184,11 +185,12 @@ export default function TimeClock() {
   });
 
   const clockInMutation = useMutation({
-    mutationFn: async (/** @type {any} */ point) => {
-      const job = jobs.find(j => j.id === selectedJob);
+    mutationFn: async (/** @type {any} */ input) => {
+      const { point, jobId } = input;
+      const job = jobs.find(j => j.id === jobId);
       if (!job) throw new Error('Select the job you are working on first');
       return runTimeEntryCommand('clock_in', {
-        job_id: selectedJob || undefined,
+        job_id: jobId,
         job_title: job?.title || undefined,
         clock_in_lat: point?.lat ?? location?.lat,
         clock_in_lng: point?.lng ?? location?.lng,
@@ -244,26 +246,28 @@ export default function TimeClock() {
     );
   });
 
-  const handleClockInClick = async () => {
-    if (!jobs.some(job => job.id === selectedJob)) {
+  const handleClockInClick = async (jobOverride) => {
+    const jobId = typeof jobOverride === 'string' ? jobOverride : selectedJob;
+    if (!jobs.some(job => job.id === jobId)) {
       setJobPickerOpen(true);
       toast.error(jobs.length ? 'Select the job you are working on first' : 'No jobs are available. Ask your admin to create a job before clocking in.');
       return;
     }
+    setSelectedJob(jobId);
     let point = location;
-    if (site) {
+    if (site || typeof jobOverride === 'string') {
       point = await refreshPosition();
-      const metres = point ? distanceMetres(point, site) : null;
-      if (metres === null) {
+      const metres = point && site ? distanceMetres(point, site) : null;
+      if (site && metres === null) {
         toast.error(`Turn on location access so we can confirm you are at ${site.label}`);
         return;
       }
-      if (metres > site.radius) {
+      if (site && metres > site.radius) {
         toast.error(`You are ${Math.round(metres)} m from ${site.label}. Clock in within ${site.radius} m of the site.`);
         return;
       }
     }
-    clockInPointRef.current = point;
+    clockInPointRef.current = { point, jobId };
     if (requiredForms.length > 0) {
       // Employees must be onsite (location captured) to complete the pre-start check.
       // With tracking off and no site lock there is nothing to check against.
@@ -274,7 +278,7 @@ export default function TimeClock() {
       setShowPreStartForms(true);
       return;
     }
-    clockInMutation.mutate(point);
+    clockInMutation.mutate({ point, jobId });
   };
 
   // Finish clock-in once every required form has been submitted
@@ -372,6 +376,9 @@ export default function TimeClock() {
           </div>
         </div>
       )}
+
+      <JobArrivalPrompt jobs={jobs} email={user?.email} active={!!activeEntry || activeEntryLoading}
+        busy={clockInMutation.isPending || showPreStartForms} onClockIn={handleClockInClick} />
 
       {/* Job Selection (when not clocked in) */}
       {!activeEntry && (
