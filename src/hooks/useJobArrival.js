@@ -19,6 +19,7 @@ export default function useJobArrival({ jobs, email, enabled }) {
       setResult({ ready: [], point: null, error: '' });
     };
     const check = () => {
+      if (!point) return;
       const match = arrivalMatches(candidates, point, since);
       since = match.since;
       setResult({ ready: match.ready, point, error: '' });
