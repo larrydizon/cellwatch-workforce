@@ -121,14 +121,13 @@ export default async function (req: Request): Promise<Response> {
         return fail('This workspace is read-only until the subscription is renewed', 403);
       }
 
+      const settings = organization?.settings || {};
+      // Job selection applies to self-service and manager-assisted clock-in.
+      if (settings.require_job_clockin !== false && !job) {
+        return fail('Select the job you are working on before clocking in', 409);
+      }
+
       if (!actingForAnother) {
-        const settings = organization?.settings || {};
-
-        // Every shift is logged against a job, so the day's work is always known.
-        if (settings.require_job_clockin !== false && !job) {
-          return fail('Select the job you are working on before clocking in', 409);
-        }
-
         // Clock-in can be locked to the workspace site.
         const siteError = clockInSiteError(settings, body.clock_in_lat, body.clock_in_lng);
         if (siteError) return fail(siteError, 409);
