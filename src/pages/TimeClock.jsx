@@ -91,7 +91,7 @@ export default function TimeClock() {
 
   const isAdmin = user?.role === 'admin';
 
-  // Every workspace job is selectable; assignment is a note, not a restriction.
+  // List every workspace job, with assignment and existing clock-in access noted.
   const jobs = allJobs;
   const isAssignedJob = (job) => (job.assigned_workers || []).some(
     email => String(email).toLowerCase() === String(user?.email || '').toLowerCase()
@@ -383,7 +383,7 @@ export default function TimeClock() {
             </SelectTrigger>
             <SelectContent>
               {jobs.map(job => (
-                <SelectItem key={job.id} value={job.id}>
+                <SelectItem key={job.id} value={job.id} disabled={!isAssignedJob(job) && !job.open_to_all && !['admin', 'operations_manager', 'supervisor'].includes(user?.role)}>
                   {job.job_number} – {job.title}{isAssignedJob(job) ? ' · Assigned to you' : ''}
                 </SelectItem>
               ))}
