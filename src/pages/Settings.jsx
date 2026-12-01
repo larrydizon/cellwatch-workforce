@@ -13,6 +13,7 @@ import { logAudit } from '@/lib/auditLog';
 import { isAdminUser } from '@/lib/employeeProfile';
 import useOrganization from '@/hooks/useOrganization';
 import CompanyCard from '@/components/settings/CompanyCard';
+import ClockInRulesCard from '@/components/settings/ClockInRulesCard';
 
 const INTERVAL_OPTIONS = [
   { label: 'Disabled', value: '0' },
@@ -125,6 +126,8 @@ export default function Settings() {
           </div>
         </CardContent>
       </Card>
+
+      <ClockInRulesCard orgId={orgId} settings={settings} canEdit={canEdit} actorEmail={user?.email} />
 
       <Card>
         <CardHeader>

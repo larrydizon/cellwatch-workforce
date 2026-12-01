@@ -1,5 +1,5 @@
 import moment from 'moment';
-import { escapeCsv } from '@/lib/csv';
+import { escapeCsv } from './csv.js';
 
 export function buildPayrollRows(entries = []) {
   const byEmployee = {};

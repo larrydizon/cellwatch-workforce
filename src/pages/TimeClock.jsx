@@ -1,12 +1,12 @@
 import { readAll } from '@/lib/readAll';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { useOutletContext } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { Coffee, LogOut, Play, AlertTriangle } from 'lucide-react';
+import { Coffee, LogOut, Play, AlertTriangle, MapPin, CheckCircle2 } from 'lucide-react';
 import moment from 'moment';
 import { toast } from 'sonner';
 import LocationMapLink from '@/components/timeclock/LocationMapLink';
@@ -19,6 +19,8 @@ import { useLocationConsent } from '@/lib/LocationConsentContext';
 import useLocationTrail from '@/hooks/useLocationTrail';
 import usePresenceChecks from '@/hooks/usePresenceChecks';
 import ShiftTrackingStatus from '@/components/timeclock/ShiftTrackingStatus';
+import { clockInSite, distanceMetres } from '@/lib/geo';
+import { formTiming } from '@/lib/formTiming';
 
 export default function TimeClock() {
   const { user } = /** @type {{ user: any }} */ (useOutletContext());
@@ -27,11 +29,17 @@ export default function TimeClock() {
   // Nothing location-related runs without one-time consent, and never when the
   // workspace has switched GPS capture off.
   const trackLocation = consentGiven && orgState.settings.capture_gps;
+  const settings = orgState.settings;
+  // The admin can lock clock-in to the workspace site
+  const site = clockInSite(settings);
+  const jobRequired = settings.require_job_clockin !== false;
   const [currentTime, setCurrentTime] = useState(moment());
   const [selectedJob, setSelectedJob] = useState('');
   const [location, setLocation] = useState(null);
   const [showPreStartForms, setShowPreStartForms] = useState(false);
+  const [showAfterForms, setShowAfterForms] = useState(false);
   const [showDailyReport, setShowDailyReport] = useState(false);
+  const clockInPointRef = useRef(null);
   const queryClient = useQueryClient();
 
   // Live clock
@@ -43,12 +51,13 @@ export default function TimeClock() {
   // Get initial location once — the browser permission is only ever requested
   // after the employee has consented.
   useEffect(() => {
-    if (!trackLocation || !navigator.geolocation) return;
+    // A site lock needs a position even when live tracking is switched off
+    if ((!trackLocation && !site) || !navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (pos) => setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
       () => {}
     );
-  }, [trackLocation]);
+  }, [trackLocation, site?.lat, site?.lng]);
 
   const { data: activeEntry } = useQuery({
     queryKey: ['active-time-entry', user?.email],
@@ -69,32 +78,37 @@ export default function TimeClock() {
   const { data: allForms = [] } = useQuery({
     queryKey: ['clockin-required-forms'],
     queryFn: () => readAll(base44.entities.FormTemplate, { is_active: true }, 'title'),
-    enabled: !activeEntry,
+    enabled: !!user?.email,
   });
 
   // Forms assigned directly to this employee that are still pending
   const { data: myAssignments = [] } = useQuery({
     queryKey: ['clockin-assignments', user?.email],
     queryFn: () => readAll(base44.entities.FormAssignment, { employee_email: user.email, status: { $in: ['pending', 'overdue'] } }, '-assigned_at'),
-    enabled: !!user?.email && !activeEntry,
+    enabled: !!user?.email,
   });
 
   const isAdmin = user?.role === 'admin';
 
-  // Only jobs assigned to the signed-in employee can be selected for clock-in
-  const jobs = allJobs.filter(j =>
-    !['completed', 'cancelled', 'invoiced'].includes(j.status) &&
-    (j.assigned_workers || []).includes(user?.email)
-  );
+  const isOpenJob = (job) => job.open_to_all && !(job.assigned_workers || []).includes(user?.email);
+  const activeJobStatuses = (job) => !['completed', 'cancelled', 'invoiced'].includes(job.status);
 
-  const prestartForms = allForms.filter(f => f.require_before_clockin);
+  // Jobs assigned to the signed-in employee, plus jobs the admin opened to everyone
+  const jobs = allJobs.filter(j => activeJobStatuses(j) && ((j.assigned_workers || []).includes(user?.email) || j.open_to_all));
+  const openJobs = jobs.filter(isOpenJob);
 
-  // Only forms assigned directly to this employee block clock-in. Induction and
+  // Only forms assigned directly to this employee block a shift. Induction and
   // training forms are tasks to complete, not clock-in gates.
-  const requiredForms = myAssignments
+  const myRequiredForms = myAssignments
     .filter(a => ['pending', 'overdue'].includes(a.status))
-    .map(a => prestartForms.find(f => f.id === a.form_template_id))
+    .map(a => allForms.find(f => f.id === a.form_template_id))
     .filter(f => f && f.form_type !== 'induction');
+
+  const requiredForms = myRequiredForms.filter(f => formTiming(f) === 'before_clockin');
+  const afterShiftForms = myRequiredForms.filter(f => formTiming(f) === 'after_clockout');
+
+  const distanceToSite = site && location ? distanceMetres(location, site) : null;
+  const outsideSite = !!site && (distanceToSite === null || distanceToSite > site.radius);
 
   const { data: todayEntries = [] } = useQuery({
     queryKey: ['today-entries', user?.email],
@@ -170,13 +184,13 @@ export default function TimeClock() {
   });
 
   const clockInMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (/** @type {any} */ point) => {
       const job = jobs.find(j => j.id === selectedJob);
       return runTimeEntryCommand('clock_in', {
         job_id: selectedJob || undefined,
         job_title: job?.title || undefined,
-        clock_in_lat: location?.lat,
-        clock_in_lng: location?.lng,
+        clock_in_lat: point?.lat ?? location?.lat,
+        clock_in_lng: point?.lng ?? location?.lng,
       });
     },
     onSuccess: () => {
@@ -208,36 +222,75 @@ export default function TimeClock() {
     },
   });
 
-  const handleClockInClick = () => {
+  // Fresh reading at the moment of clock-in, so a stale position cannot pass the site lock
+  const refreshPosition = () => new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      resolve(location);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setLocation(next);
+        resolve(next);
+      },
+      () => resolve(location),
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  });
+
+  const handleClockInClick = async () => {
+    if (jobRequired && !selectedJob) {
+      toast.error('Select the job you are working on first');
+      return;
+    }
+    let point = location;
+    if (site) {
+      point = await refreshPosition();
+      const metres = point ? distanceMetres(point, site) : null;
+      if (metres === null) {
+        toast.error(`Turn on location access so we can confirm you are at ${site.label}`);
+        return;
+      }
+      if (metres > site.radius) {
+        toast.error(`You are ${Math.round(metres)} m from ${site.label}. Clock in within ${site.radius} m of the site.`);
+        return;
+      }
+    }
+    clockInPointRef.current = point;
     if (requiredForms.length > 0) {
       // Employees must be onsite (location captured) to complete the pre-start check.
-      // With tracking off there is no location to check against, so clock-in still works.
-      if (trackLocation && !location) {
+      // With tracking off and no site lock there is nothing to check against.
+      if ((trackLocation || site) && !point) {
         toast.error('You must be onsite to complete the pre-start check. Enable location access and try again.');
         return;
       }
       setShowPreStartForms(true);
-    } else {
-      clockInMutation.mutate();
+      return;
     }
+    clockInMutation.mutate(point);
   };
 
   // Finish clock-in once every required form has been submitted
   const completePreStartCheck = () => {
-    if (trackLocation && !location) {
-      toast.error('You must be onsite to complete the pre-start check. Enable location access and try again.');
-      return;
-    }
-    clockInMutation.mutate();
+    clockInMutation.mutate(clockInPointRef.current);
   };
 
-  // A required daily report is captured before the shift is closed
-  const handleClockOutClick = () => {
+  // Forms the admin requires at the end of the shift come before the daily report
+  const finishClockOut = () => {
     if (needsDailyReport) {
       setShowDailyReport(true);
       return;
     }
     clockOutMutation.mutate();
+  };
+
+  const handleClockOutClick = () => {
+    if (afterShiftForms.length > 0) {
+      setShowAfterForms(true);
+      return;
+    }
+    finishClockOut();
   };
 
   const isOnBreak = activeEntry?.break_start && !activeEntry?.break_end;
@@ -300,23 +353,49 @@ export default function TimeClock() {
       {/* Job Selection (when not clocked in) */}
       {!activeEntry && (
         <div className="space-y-2">
-          <Label>Select Job (optional)</Label>
+          <Label>Select Job {jobRequired ? '*' : '(optional)'}</Label>
           <Select value={selectedJob} onValueChange={setSelectedJob}>
             <SelectTrigger>
-              <SelectValue placeholder="Choose a job..." />
+              <SelectValue placeholder="Choose the job you're on..." />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value=" ">No specific job</SelectItem>
-              {jobs.map(job => (
+              {!jobRequired && <SelectItem value=" ">No specific job</SelectItem>}
+              {jobs.filter(j => !isOpenJob(j)).map(job => (
                 <SelectItem key={job.id} value={job.id}>
                   {job.job_number} – {job.title}
+                </SelectItem>
+              ))}
+              {openJobs.map(job => (
+                <SelectItem key={job.id} value={job.id}>
+                  {job.job_number} – {job.title} · open to all
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           {jobs.length === 0 && (
-            <p className="text-xs text-muted-foreground">No jobs are currently assigned to you.</p>
+            <p className="text-xs text-muted-foreground">
+              No jobs are available to you yet. Ask your admin to assign one.
+            </p>
           )}
+        </div>
+      )}
+
+      {/* Work site lock set by an admin */}
+      {!activeEntry && site && (
+        <div className={`rounded-xl border p-4 flex items-start gap-3 ${outsideSite ? 'border-destructive/30 bg-destructive/5' : 'border-success/20 bg-success/5'}`}>
+          {outsideSite
+            ? <MapPin className="h-5 w-5 text-destructive flex-shrink-0 mt-0.5" />
+            : <CheckCircle2 className="h-5 w-5 text-success flex-shrink-0 mt-0.5" />}
+          <div className="text-sm">
+            <p className="font-medium">Clock-in site: {site.label}</p>
+            <p className="text-muted-foreground mt-0.5">
+              {distanceToSite === null
+                ? 'Waiting for your location. Turn on location access to clock in.'
+                : outsideSite
+                  ? `You are ${Math.round(distanceToSite)} m away. Move within ${site.radius} m of the site to clock in.`
+                  : `You are ${Math.round(distanceToSite)} m from the site. You can clock in.`}
+            </p>
+          </div>
         </div>
       )}
 
@@ -334,14 +413,19 @@ export default function TimeClock() {
             {requiredForms.length > 0 && (
               <button
                 type="button"
-                onClick={() => setShowPreStartForms(true)}
+                onClick={handleClockInClick}
                 className="w-full flex items-center justify-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-700 hover:bg-amber-100 transition-colors"
               >
                 <AlertTriangle className="h-4 w-4 flex-shrink-0" />
                 {requiredForms.length} form{requiredForms.length > 1 ? 's' : ''} need completing before clock-in — tap to open
               </button>
             )}
-            {requiredForms.length > 0 && trackLocation && !location && (
+            {jobRequired && !selectedJob && jobs.length > 0 && (
+              <p className="text-center text-xs text-muted-foreground">
+                Pick the job you're working on to unlock clock-in.
+              </p>
+            )}
+            {requiredForms.length > 0 && (trackLocation || site) && !location && (
               <p className="text-center text-xs text-muted-foreground">
                 You must be onsite with location enabled to clock in.
               </p>
@@ -366,6 +450,11 @@ export default function TimeClock() {
               <LogOut className="h-5 w-5" /> Clock Out
             </Button>
           </div>
+        )}
+        {activeEntry && afterShiftForms.length > 0 && (
+          <p className="text-center text-xs text-muted-foreground">
+            {afterShiftForms.length} form{afterShiftForms.length > 1 ? 's' : ''} must be completed before you clock out.
+          </p>
         )}
         {activeEntry && needsDailyReport && (
           <p className="text-center text-xs text-muted-foreground">
@@ -420,6 +509,23 @@ export default function TimeClock() {
           open={showPreStartForms}
           onOpenChange={setShowPreStartForms}
           onAllCompleted={completePreStartCheck}
+        />
+      )}
+
+      {showAfterForms && afterShiftForms.length > 0 && (
+        <PreStartFormModal
+          forms={afterShiftForms}
+          assignments={myAssignments}
+          jobId={activeEntry?.job_id || undefined}
+          open={showAfterForms}
+          onOpenChange={setShowAfterForms}
+          onAllCompleted={() => {
+            setShowAfterForms(false);
+            finishClockOut();
+          }}
+          eyebrow="Required Before Clock-Out"
+          submitLabel="Submit & Clock Out"
+          doneMessage="All forms completed! Clocking out..."
         />
       )}
 

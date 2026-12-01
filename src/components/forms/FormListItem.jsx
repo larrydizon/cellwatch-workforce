@@ -1,10 +1,13 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Settings, Eye, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
 import { typeLabels, typeColors } from '@/lib/formTypes';
+import { TIMING_OPTIONS, TIMING_LABELS, formTiming } from '@/lib/formTiming';
 
-export default function FormListItem({ form, onEdit, onResponses, onDelete, onToggleActive, onToggleClockIn }) {
+export default function FormListItem({ form, onEdit, onResponses, onDelete, onToggleActive, onTimingChange }) {
+  const timing = formTiming(form);
   return (
     <div className="bg-card rounded-xl border border-border p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-4 hover:shadow-md transition-shadow">
       <div className="flex-1 min-w-0">
@@ -23,10 +26,10 @@ export default function FormListItem({ form, onEdit, onResponses, onDelete, onTo
           <span className={`font-medium ${form.is_active ? 'text-success' : 'text-muted-foreground'}`}>
             {form.is_active ? 'Active' : 'Inactive'}
           </span>
-          {form.require_before_clockin && (
+          {timing !== 'none' && (
             <>
               <span>·</span>
-              <span className="font-medium text-amber-600">Required at clock-in</span>
+              <span className="font-medium text-amber-600">{TIMING_LABELS[timing]}</span>
             </>
           )}
         </div>
@@ -40,13 +43,16 @@ export default function FormListItem({ form, onEdit, onResponses, onDelete, onTo
           {form.is_active ? <ToggleRight className="h-4 w-4 text-success" /> : <ToggleLeft className="h-4 w-4" />}
           Active
         </button>
-        <button
-          onClick={() => onToggleClockIn(form)}
-          className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-        >
-          {form.require_before_clockin ? <ToggleRight className="h-4 w-4 text-amber-500" /> : <ToggleLeft className="h-4 w-4" />}
-          Clock-in
-        </button>
+        <Select value={timing} onValueChange={(value) => onTimingChange(form, value)}>
+          <SelectTrigger className="h-8 w-40 text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {TIMING_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
         <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onEdit(form)}>
           <Settings className="h-3.5 w-3.5" /> Edit

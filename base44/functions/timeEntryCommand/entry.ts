@@ -5,6 +5,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 import { SHIFT_LIMIT_HOURS } from '../../shared/shiftLimits.ts';
 import { writeAudit } from '../../shared/audit.ts';
 import { isWorkspaceReadOnly } from '../../shared/access.ts';
+import { clockInSiteError } from '../../shared/geofence.ts';
+import { formTiming } from '../../shared/formTiming.ts';
 
 const MANAGER_ROLES = new Set(['admin', 'operations_manager', 'supervisor']);
 const MAX_SHIFT_HOURS = 24;
@@ -25,6 +27,31 @@ function finiteNumber(value: unknown, fallback = 0): number {
 
 function boundedNumber(value: unknown, min: number, max: number, fallback = 0): number {
   return Math.min(max, Math.max(min, finiteNumber(value, fallback)));
+}
+
+// How many forms an employee still owes for this point in the shift.
+async function outstandingForms(
+  svc: any,
+  organizationId: string,
+  employeeEmail: string,
+  timing: 'before_clockin' | 'after_clockout',
+): Promise<number> {
+  const assignments = await readAll(svc.entities.FormAssignment, {
+    organization_id: organizationId,
+    employee_email: String(employeeEmail || '').toLowerCase(),
+    status: { $in: ['pending', 'overdue'] },
+  });
+  if (!assignments.length) return 0;
+  const templates = await readAll(svc.entities.FormTemplate, { organization_id: organizationId });
+  const matching = new Set(
+    templates
+      .filter((template: any) =>
+        template.is_active !== false
+        && template.form_type !== 'induction'
+        && formTiming(template) === timing)
+      .map((template: any) => template.id),
+  );
+  return assignments.filter((item: any) => matching.has(item.form_template_id)).length;
 }
 
 function coordinates(body: any, prefix: 'clock_in' | 'clock_out') {
@@ -79,7 +106,10 @@ export default async function (req: Request): Promise<Response> {
       if (body.job_id) {
         job = await svc.entities.Job.get(body.job_id);
         if (!job || job.organization_id !== user.organization_id) return fail('Job not found', 404);
-        if (!isManager && !(job.assigned_workers || []).includes(user.email)) {
+        const assigned = (Array.isArray(job.assigned_workers) ? job.assigned_workers : [])
+          .map((email: any) => String(email).toLowerCase());
+        const openToAll = job.open_to_all === true;
+        if (!isManager && !openToAll && !assigned.includes(user.email.toLowerCase())) {
           return fail('You are not assigned to this job', 403);
         }
       }
@@ -91,31 +121,26 @@ export default async function (req: Request): Promise<Response> {
         return fail('This workspace is read-only until the subscription is renewed', 403);
       }
 
-      // Mandatory pre-start forms are enforced here as well as in the screen, so a
-      // shift cannot begin without the safety check the workspace requires.
       if (!actingForAnother) {
-        const assignments = await readAll(svc.entities.FormAssignment, {
-          organization_id: user.organization_id,
-          employee_email: employeeEmail,
-          status: { $in: ['pending', 'overdue'] },
-        });
-        if (assignments.length) {
-          const templates = await readAll(svc.entities.FormTemplate, {
-            organization_id: user.organization_id,
-            require_before_clockin: true,
-          });
-          const blocking = new Set(
-            templates
-              .filter((template: any) => template.form_type !== 'induction')
-              .map((template: any) => template.id),
+        const settings = organization?.settings || {};
+
+        // Every shift is logged against a job, so the day's work is always known.
+        if (settings.require_job_clockin !== false && !job) {
+          return fail('Select the job you are working on before clocking in', 409);
+        }
+
+        // Clock-in can be locked to the workspace site.
+        const siteError = clockInSiteError(settings, body.clock_in_lat, body.clock_in_lng);
+        if (siteError) return fail(siteError, 409);
+
+        // Mandatory start-of-shift forms are enforced here as well as in the screen,
+        // so a shift cannot begin without the safety check the workspace requires.
+        const outstanding = await outstandingForms(svc, user.organization_id, employeeEmail, 'before_clockin');
+        if (outstanding) {
+          return fail(
+            `${outstanding} required form${outstanding > 1 ? 's' : ''} must be completed before clocking in`,
+            409,
           );
-          const outstanding = assignments.filter((item: any) => blocking.has(item.form_template_id));
-          if (outstanding.length) {
-            return fail(
-              `${outstanding.length} required form${outstanding.length > 1 ? 's' : ''} must be completed before clocking in`,
-              409,
-            );
-          }
         }
       }
 
@@ -139,6 +164,16 @@ export default async function (req: Request): Promise<Response> {
     if (action === 'clock_out' || action === 'admin_clock_out') {
       if (action === 'admin_clock_out' && !isManager) return fail('Manager access required', 403);
       if (entry.status !== 'active') return fail('Entry is not active', 409);
+      if (action === 'clock_out') {
+        // Forms the admin requires at the end of the shift close out the day.
+        const outstanding = await outstandingForms(svc, user.organization_id, entry.employee_email, 'after_clockout');
+        if (outstanding) {
+          return fail(
+            `${outstanding} form${outstanding > 1 ? 's' : ''} must be completed before clocking out`,
+            409,
+          );
+        }
+      }
       const clockOut = new Date();
       const updated = await svc.entities.TimeEntry.update(entry.id, {
         ...closeTimeEntry(entry, clockOut),

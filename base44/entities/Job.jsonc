@@ -54,6 +54,11 @@
       },
       "description": "Array of user emails assigned to this job"
     },
+    "open_to_all": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when any employee in the workspace can pick this job when clocking in, not only the assigned workers"
+    },
     "estimated_hours": {
       "type": "number"
     },
@@ -120,28 +125,66 @@
     },
     "create": {
       "$and": [
-        { "data.organization_id": "{{user.data.organization_id}}" },
-        { "$or": [
-          { "user_condition": { "role": "admin" } },
-          { "user_condition": { "role": "operations_manager" } },
-          { "user_condition": { "role": "supervisor" } }
-        ] }
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "operations_manager"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "supervisor"
+              }
+            }
+          ]
+        }
       ]
     },
     "update": {
       "$and": [
-        { "data.organization_id": "{{user.data.organization_id}}" },
-        { "$or": [
-          { "user_condition": { "role": "admin" } },
-          { "user_condition": { "role": "operations_manager" } },
-          { "user_condition": { "role": "supervisor" } }
-        ] }
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "operations_manager"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "supervisor"
+              }
+            }
+          ]
+        }
       ]
     },
     "delete": {
       "$and": [
-        { "data.organization_id": "{{user.data.organization_id}}" },
-        { "user_condition": { "role": "admin" } }
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
       ]
     }
   }

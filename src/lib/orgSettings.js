@@ -11,6 +11,13 @@ export const DEFAULT_ORG_SETTINGS = {
   in_app_notifications: true,
   email_notifications: true,
   daily_report_default: false,
+  // Clock-in rules — a job must be picked, and clock-in can be locked to a site
+  require_job_clockin: true,
+  geofence_enabled: false,
+  geofence_label: '',
+  geofence_lat: null,
+  geofence_lng: null,
+  geofence_radius_m: 150,
   // Office / remote presence checks — separate from field GPS tracking
   presence_checks_enabled: false,
   presence_camera: true,

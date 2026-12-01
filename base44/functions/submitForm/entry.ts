@@ -68,7 +68,8 @@ export default async function (req: Request): Promise<Response> {
       job = await svc.entities.Job.get(body.job_id);
       if (!job || job.organization_id !== user.organization_id) return fail('Job not found', 404);
       const assignedWorkers = Array.isArray(job.assigned_workers) ? job.assigned_workers : [];
-      if (!assignedWorkers.map((email: any) => String(email).toLowerCase()).includes(user.email.toLowerCase())) {
+      const openToAll = job.open_to_all === true;
+      if (!openToAll && !assignedWorkers.map((email: any) => String(email).toLowerCase()).includes(user.email.toLowerCase())) {
         return fail('You are not assigned to this job', 403);
       }
     }

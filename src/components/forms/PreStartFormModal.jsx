@@ -7,7 +7,17 @@ import { ClipboardCheck, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import QuestionField from './QuestionField';
 
-export default function PreStartFormModal({ forms, assignments, jobId, open, onOpenChange, onAllCompleted }) {
+export default function PreStartFormModal({
+  forms,
+  assignments,
+  jobId,
+  open,
+  onOpenChange,
+  onAllCompleted,
+  eyebrow = 'Required Before Clock-In',
+  submitLabel = 'Submit & Clock In',
+  doneMessage = 'All forms completed! Clocking in...',
+}) {
   const queryClient = useQueryClient();
   const [formIndex, setFormIndex] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -26,7 +36,7 @@ export default function PreStartFormModal({ forms, assignments, jobId, open, onO
       queryClient.invalidateQueries({ queryKey: ['my-assignments'] });
 
       if (nextCompleted.length === forms.length) {
-        toast.success('All forms completed! Clocking in...');
+        toast.success(doneMessage);
         onOpenChange(false);
         onAllCompleted();
       } else {
@@ -75,7 +85,7 @@ export default function PreStartFormModal({ forms, assignments, jobId, open, onO
           <div className="flex items-center gap-2 mb-1">
             <ClipboardCheck className="h-5 w-5 text-primary" />
             <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
-              Required Before Clock-In · {formIndex + 1} of {forms.length}
+              {eyebrow} · {formIndex + 1} of {forms.length}
             </span>
           </div>
           <DialogTitle>{currentForm.title}</DialogTitle>
@@ -117,7 +127,7 @@ export default function PreStartFormModal({ forms, assignments, jobId, open, onO
             {submitMutation.isPending ? 'Submitting...' : formIndex < forms.length - 1 ? (
               <><span>Next Form</span><ChevronRight className="h-4 w-4" /></>
             ) : (
-              <><ClipboardCheck className="h-4 w-4" /><span>Submit & Clock In</span></>
+              <><ClipboardCheck className="h-4 w-4" /><span>{submitLabel}</span></>
             )}
           </Button>
         </div>

@@ -14,6 +14,7 @@ import AssignFormModal from '@/components/forms/AssignFormModal';
 import FormListItem from '@/components/forms/FormListItem';
 import ViewToggle from '@/components/common/ViewToggle';
 import { typeLabels, typeColors } from '@/lib/formTypes';
+import { TIMING_OPTIONS, TIMING_LABELS, formTiming } from '@/lib/formTiming';
 
 export default function Forms() {
   const { user } = /** @type {{ user: any }} */ (useOutletContext());
@@ -46,9 +47,12 @@ export default function Forms() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['form-templates'] }),
   });
 
-  const toggleClockInMutation = useMutation({
-    mutationFn: /** @param {any} input */ ({ id, require_before_clockin }) =>
-      base44.entities.FormTemplate.update(id, { require_before_clockin }),
+  const setTimingMutation = useMutation({
+    mutationFn: /** @param {any} input */ ({ id, timing }) =>
+      base44.entities.FormTemplate.update(id, {
+        required_timing: timing,
+        require_before_clockin: timing === 'before_clockin',
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['form-templates'] }),
   });
 
@@ -181,10 +185,10 @@ export default function Forms() {
                 <span className={`text-xs font-medium ${form.is_active ? 'text-success' : 'text-muted-foreground'}`}>
                   {form.is_active ? 'Active' : 'Inactive'}
                 </span>
-                {form.require_before_clockin && (
+                {formTiming(form) !== 'none' && (
                   <>
                     <span className="text-muted-foreground">·</span>
-                    <span className="text-xs font-medium text-amber-600">Required at clock-in</span>
+                    <span className="text-xs font-medium text-amber-600">{TIMING_LABELS[formTiming(form)]}</span>
                   </>
                 )}
               </div>
@@ -200,15 +204,22 @@ export default function Forms() {
                     ? <ToggleRight className="h-5 w-5 text-success" />
                     : <ToggleLeft className="h-5 w-5" />}
                 </button>
-                <button
-                  onClick={() => toggleClockInMutation.mutate({ id: form.id, require_before_clockin: !form.require_before_clockin })}
-                  className="flex items-center justify-between w-full text-xs text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <span>Require before clock-in</span>
-                  {form.require_before_clockin
-                    ? <ToggleRight className="h-5 w-5 text-amber-500" />
-                    : <ToggleLeft className="h-5 w-5" />}
-                </button>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">Required</span>
+                  <Select
+                    value={formTiming(form)}
+                    onValueChange={(value) => setTimingMutation.mutate({ id: form.id, timing: value })}
+                  >
+                    <SelectTrigger className="h-8 w-40 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {TIMING_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
 
               {/* Actions */}
@@ -240,7 +251,7 @@ export default function Forms() {
               onResponses={setViewingSubmissions}
               onDelete={(f) => { if (confirm('Delete this form?')) deleteMutation.mutate(f.id); }}
               onToggleActive={(f) => toggleActiveMutation.mutate({ id: f.id, is_active: !f.is_active })}
-              onToggleClockIn={(f) => toggleClockInMutation.mutate({ id: f.id, require_before_clockin: !f.require_before_clockin })}
+              onTimingChange={(f, timing) => setTimingMutation.mutate({ id: f.id, timing })}
             />
           ))}
         </div>

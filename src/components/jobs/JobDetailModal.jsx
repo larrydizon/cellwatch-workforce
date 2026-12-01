@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
 import { MapPin, Users, Clock, Briefcase, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { useOutletContext } from 'react-router-dom';
@@ -30,6 +31,14 @@ export default function JobDetailModal({ job, open, onOpenChange, canAssign }) {
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
       toast.success('Job assignments updated');
       onOpenChange(false);
+    },
+  });
+
+  const openToAllMutation = useMutation({
+    mutationFn: /** @param {boolean} value */ (value) => base44.entities.Job.update(job.id, { open_to_all: value }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+      toast.success('Job availability updated');
     },
   });
 
@@ -67,6 +76,19 @@ export default function JobDetailModal({ job, open, onOpenChange, canAssign }) {
 
         {canAssign && (
           <div className="space-y-3 border-t border-border pt-4">
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-3">
+              <div>
+                <p className="text-sm font-medium">Open to everyone</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Any employee can pick this job when clocking in
+                </p>
+              </div>
+              <Switch
+                checked={!!job.open_to_all}
+                disabled={openToAllMutation.isPending}
+                onCheckedChange={(value) => openToAllMutation.mutate(value)}
+              />
+            </div>
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-muted-foreground" />
               <p className="text-sm font-medium">Assign Employees</p>

@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { useOutletContext } from 'react-router-dom';
-import { LogIn, LogOut, LayoutDashboard, User, Briefcase, Clock, FileText } from 'lucide-react';
+import { LayoutDashboard, User, Briefcase, Clock, FileText } from 'lucide-react';
 import moment from 'moment';
 import StatCard from '@/components/dashboard/StatCard';
 import TodayJobsList from '@/components/dashboard/TodayJobsList';
 import FormsReminder from '@/components/dashboard/FormsReminder';
+import ShiftStatusCard from '@/components/dashboard/ShiftStatusCard';
 import WorkforceOverview from '@/components/dashboard/WorkforceOverview';
 import OperationalBanner from '@/components/home/OperationalBanner';
 import SubscriptionSeatPanel from '@/components/home/SubscriptionSeatPanel';
@@ -60,19 +61,19 @@ export default function Dashboard() {
   const { data: myActiveEntry = [] } = useQuery({
     queryKey: ['my-active-entry', user?.email],
     queryFn: () => base44.entities.TimeEntry.filter({ employee_email: user.email, status: 'active' }, '-created_date', 1),
-    enabled: !!user?.email && (!isAdmin || viewMode === 'employee'),
+    enabled: !!user?.email,
   });
 
   const { data: myJobs = [] } = useQuery({
     queryKey: ['my-jobs', user?.email],
     queryFn: () => base44.entities.Job.list('-created_date', 50),
-    enabled: !!user?.email && (!isAdmin || viewMode === 'employee'),
+    enabled: !!user?.email,
   });
 
   const { data: myTimesheets = [] } = useQuery({
     queryKey: ['my-timesheets', user?.email],
     queryFn: () => base44.entities.TimeEntry.filter({ employee_email: user.email }, '-created_date', 20),
-    enabled: !!user?.email && (!isAdmin || viewMode === 'employee'),
+    enabled: !!user?.email,
   });
 
   const clockedIn = myActiveEntry[0] || null;
@@ -122,6 +123,8 @@ export default function Dashboard() {
           <ViewToggle />
         </div>
 
+        <ShiftStatusCard entry={clockedIn} />
+
         {/* Top row — 60/40 */}
         <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
           <SubscriptionSeatPanel orgState={orgState} onAddSeat={() => setInviteOpen(true)} />
@@ -169,33 +172,7 @@ export default function Dashboard() {
         {isAdmin && <ViewToggle />}
       </div>
 
-      <div className={`rounded-lg border p-5 flex items-center gap-4 ${clockedIn ? 'bg-success/5 border-success/20' : 'bg-muted/50 border-border'}`}>
-        <div className={`h-12 w-12 rounded-full flex items-center justify-center flex-shrink-0 ${clockedIn ? 'bg-success/10' : 'bg-muted'}`}>
-          {clockedIn ? <LogIn className="h-6 w-6 text-success" /> : <LogOut className="h-6 w-6 text-muted-foreground" />}
-        </div>
-        <div className="flex-1">
-          {clockedIn ? (
-            <>
-              <p className="font-semibold text-success">You're clocked in</p>
-              <p className="text-sm text-muted-foreground mt-0.5">
-                Since {moment(clockedIn.clock_in).format('h:mm A')}
-                {clockedIn.job_title ? ` · ${clockedIn.job_title}` : ''}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="font-semibold">Not clocked in</p>
-              <p className="text-sm text-muted-foreground mt-0.5">Head to Time Clock to start your shift</p>
-            </>
-          )}
-        </div>
-        {clockedIn && (
-          <div className="flex items-center gap-1.5">
-            <span className="pulse-dot bg-success" />
-            <span className="text-xs font-medium text-success">Active</span>
-          </div>
-        )}
-      </div>
+      <ShiftStatusCard entry={clockedIn} />
 
       <FormsReminder user={user} />
 

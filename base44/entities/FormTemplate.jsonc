@@ -63,10 +63,20 @@
       "type": "boolean",
       "default": true
     },
+    "required_timing": {
+      "type": "string",
+      "enum": [
+        "none",
+        "before_clockin",
+        "after_clockout"
+      ],
+      "default": "none",
+      "description": "When the assigned employee must complete this form: not required, before clocking in, or at the end of the shift before clocking out"
+    },
     "require_before_clockin": {
       "type": "boolean",
       "default": false,
-      "description": "If true, employees must complete this form before clocking in"
+      "description": "Legacy flag kept in step with required_timing \u2014 true only when the form is required before clock-in"
     },
     "frequency": {
       "type": "string",
@@ -88,28 +98,66 @@
     },
     "create": {
       "$and": [
-        { "data.organization_id": "{{user.data.organization_id}}" },
-        { "$or": [
-          { "user_condition": { "role": "admin" } },
-          { "user_condition": { "role": "operations_manager" } },
-          { "user_condition": { "role": "supervisor" } }
-        ] }
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "operations_manager"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "supervisor"
+              }
+            }
+          ]
+        }
       ]
     },
     "update": {
       "$and": [
-        { "data.organization_id": "{{user.data.organization_id}}" },
-        { "$or": [
-          { "user_condition": { "role": "admin" } },
-          { "user_condition": { "role": "operations_manager" } },
-          { "user_condition": { "role": "supervisor" } }
-        ] }
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "operations_manager"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "supervisor"
+              }
+            }
+          ]
+        }
       ]
     },
     "delete": {
       "$and": [
-        { "data.organization_id": "{{user.data.organization_id}}" },
-        { "user_condition": { "role": "admin" } }
+        {
+          "data.organization_id": "{{user.data.organization_id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
       ]
     }
   }

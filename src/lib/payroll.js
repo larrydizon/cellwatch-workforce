@@ -1,4 +1,4 @@
-import { escapeCsv } from '@/lib/csv';
+import { escapeCsv } from './csv.js';
 
 export const DEFAULT_OT_MULTIPLIER = 1.5;
 

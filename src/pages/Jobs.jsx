@@ -9,7 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Search, MapPin, Users, Clock, Briefcase, LayoutGrid, List } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { Plus, Search, MapPin, Users, Clock, Briefcase, LayoutGrid, List, Globe } from 'lucide-react';
 import { toast } from 'sonner';
 import { useOutletContext } from 'react-router-dom';
 import JobKanban from '@/components/jobs/JobKanban';
@@ -40,7 +41,7 @@ export default function Jobs() {
   const [view, setView] = useState('list');
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedJob, setSelectedJob] = useState(null);
-  const [form, setForm] = useState({ title: '', client_name: '', site_address: '', scope_of_work: '', priority: 'medium', status: 'new', job_type: 'other', estimated_hours: '' });
+  const [form, setForm] = useState({ title: '', client_name: '', site_address: '', scope_of_work: '', priority: 'medium', status: 'new', job_type: 'other', estimated_hours: '', open_to_all: false });
   const queryClient = useQueryClient();
 
   const { data: jobs = [], isLoading } = useQuery({
@@ -59,7 +60,7 @@ export default function Jobs() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
       setCreateOpen(false);
-      setForm({ title: '', client_name: '', site_address: '', scope_of_work: '', priority: 'medium', status: 'new', job_type: 'other', estimated_hours: '' });
+      setForm({ title: '', client_name: '', site_address: '', scope_of_work: '', priority: 'medium', status: 'new', job_type: 'other', estimated_hours: '', open_to_all: false });
       toast.success('Job created');
     },
   });
@@ -72,8 +73,10 @@ export default function Jobs() {
     },
   });
 
-  // Employees only see jobs assigned to them
-  const visibleJobs = isAdmin ? jobs : jobs.filter(j => j.assigned_workers?.includes(user?.email));
+  // Employees see their own jobs plus jobs their admin opened to everyone
+  const visibleJobs = isAdmin
+    ? jobs
+    : jobs.filter(j => j.assigned_workers?.includes(user?.email) || j.open_to_all);
 
   const searchFiltered = visibleJobs.filter(j =>
     j.title?.toLowerCase().includes(search.toLowerCase()) ||
@@ -185,6 +188,9 @@ export default function Jobs() {
                   {job.assigned_workers?.length > 0 && (
                     <span className="flex items-center gap-1"><Users className="h-3 w-3" />{job.assigned_workers.length} assigned</span>
                   )}
+                  {job.open_to_all && (
+                    <span className="flex items-center gap-1"><Globe className="h-3 w-3" />Open to all</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -245,6 +251,18 @@ export default function Jobs() {
             <div className="space-y-2">
               <Label>Site Address</Label>
               <Input value={form.site_address} onChange={(e) => setForm({ ...form, site_address: e.target.value })} placeholder="Full site address" />
+            </div>
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-3">
+              <div>
+                <Label>Open to everyone</Label>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Any employee can pick this job when clocking in
+                </p>
+              </div>
+              <Switch
+                checked={!!form.open_to_all}
+                onCheckedChange={(value) => setForm({ ...form, open_to_all: value })}
+              />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
