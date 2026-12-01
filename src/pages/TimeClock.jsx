@@ -22,6 +22,7 @@ import ShiftTrackingStatus from '@/components/timeclock/ShiftTrackingStatus';
 import { clockInSite, distanceMetres } from '@/lib/geo';
 import { formTiming } from '@/lib/formTiming';
 import JobArrivalPrompt from '@/components/timeclock/JobArrivalPrompt';
+import { jobArrivalSite, ARRIVAL_FRESH_MS } from '@/lib/jobArrival';
 
 export default function TimeClock() {
   const { user } = /** @type {{ user: any }} */ (useOutletContext());
@@ -237,7 +238,7 @@ export default function TimeClock() {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, capturedAt: pos.timestamp };
         setLocation(next);
         resolve(next);
       },
@@ -264,6 +265,15 @@ export default function TimeClock() {
       }
       if (site && metres > site.radius) {
         toast.error(`You are ${Math.round(metres)} m from ${site.label}. Clock in within ${site.radius} m of the site.`);
+        return;
+      }
+    }
+    if (typeof jobOverride === 'string') {
+      const arrivalSite = jobArrivalSite(jobs.find(job => job.id === jobId));
+      if (!point || !arrivalSite || !Number.isFinite(point.capturedAt)
+        || Date.now() - point.capturedAt > ARRIVAL_FRESH_MS || !Number.isFinite(point.accuracy)
+        || distanceMetres(point, arrivalSite) + point.accuracy > arrivalSite.radius) {
+        toast.error('Confirm your location inside this job’s radius before using the arrival prompt.');
         return;
       }
     }
