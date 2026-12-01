@@ -28,6 +28,7 @@ import AuditLog from '@/pages/AuditLog';
 import MyForms from '@/pages/MyForms';
 import Onboarding from '@/pages/Onboarding';
 import OwnerConsole from '@/pages/OwnerConsole';
+import OwnerUsers from '@/pages/OwnerUsers';
 import OwnerDashboard from '@/pages/OwnerDashboard';
 import Billing from '@/pages/Billing';
 import Payroll from '@/pages/Payroll';
@@ -70,6 +71,7 @@ const AuthenticatedApp = () => {
       >
         <Route path="/onboarding" element={<Onboarding />} />
         <Route path="/owner-console" element={<OwnerConsole />} />
+        <Route path="/owner-users" element={<OwnerUsers />} />
         <Route path="/owner-dashboard" element={<OwnerDashboard />} />
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />

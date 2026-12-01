@@ -2,17 +2,19 @@ import React, { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
-import { RefreshCw, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { RefreshCw, ShieldCheck, ArrowLeft, Plus } from 'lucide-react';
 import OwnerMetrics from '@/components/owner/OwnerMetrics';
 import TenantTable from '@/components/owner/TenantTable';
 import OwnerAccessDenied from '@/components/owner/OwnerAccessDenied';
 import OwnerConsoleNav from '@/components/owner/OwnerConsoleNav';
+import CreateWorkspaceDialog from '@/components/owner/CreateWorkspaceDialog';
 
 export default function OwnerConsole() {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState('all');
   const [term, setTerm] = useState('');
   const [search, setSearch] = useState('');
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(term.trim()), 300);
@@ -51,6 +53,10 @@ export default function OwnerConsole() {
           </div>
           <div className="flex items-center gap-2">
             <OwnerConsoleNav />
+            <Button size="sm" className="gap-2" onClick={() => setCreating(true)}>
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">New workspace</span>
+            </Button>
             {data?.generated_at && (
               <span className="text-xs text-muted-foreground hidden md:inline">
                 Updated {new Date(data.generated_at).toLocaleTimeString()}
@@ -89,6 +95,8 @@ export default function OwnerConsole() {
           onChanged={handleChanged}
         />
       </main>
+
+      <CreateWorkspaceDialog open={creating} onOpenChange={setCreating} onCreated={handleChanged} />
     </div>
   );
 }

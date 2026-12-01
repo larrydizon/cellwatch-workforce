@@ -1,13 +1,85 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { requirePlatformOwner } from '../../shared/platformOwner.ts';
+import { PLAN_SEATS } from '../../shared/plans.ts';
+import { seedStarterForms } from '../../shared/starterForms.ts';
 
 // Owner-only console data. Every request is gated by requirePlatformOwner, so an
 // organization admin calling this endpoint directly gets a 403 regardless of UI.
 
 const STATUSES = new Set(['trial', 'active', 'past_due', 'canceled']);
+const PLANS = new Set(['free', 'starter', 'pro', 'enterprise']);
+const APP_ROLES = new Set(['admin', 'user']);
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TRIAL_SOON_DAYS = 7;
 const TRIAL_RESET_DAYS = 14;
 const DAY_MS = 86400000;
+
+// The workspace details an owner may change from the console.
+const WORKSPACE_TEXT_FIELDS = [
+  'name', 'owner_email', 'phone', 'email', 'website', 'address', 'timezone',
+  'description', 'industry', 'legal_name',
+];
+// The user details an owner may change from the console.
+const USER_TEXT_FIELDS = ['full_name', 'job_title', 'phone', 'position', 'team', 'user_level'];
+
+function normalizeEmail(value: any): string {
+  return String(value || '').trim().toLowerCase();
+}
+
+// Rejects bad values before anything is written.
+function validateWorkspaceChanges(source: any): string | null {
+  if (source?.plan !== undefined && !PLANS.has(String(source.plan))) return 'Unknown plan';
+  if (source?.seat_limit !== undefined && source?.seat_limit !== null && source?.seat_limit !== '') {
+    const limit = Math.round(Number(source.seat_limit));
+    if (!Number.isFinite(limit) || limit < 1 || limit > 10000) return 'Seat limit must be between 1 and 10000';
+  }
+  if (source?.owner_email !== undefined && String(source.owner_email).trim() && !EMAIL_PATTERN.test(normalizeEmail(source.owner_email))) {
+    return 'Enter a valid owner email address';
+  }
+  return null;
+}
+
+function workspaceChanges(source: any) {
+  const changes: Record<string, any> = {};
+  for (const key of WORKSPACE_TEXT_FIELDS) {
+    if (source?.[key] !== undefined) changes[key] = String(source[key] ?? '').trim();
+  }
+  if (changes.owner_email !== undefined) changes.owner_email = normalizeEmail(changes.owner_email);
+  if (source?.plan !== undefined) changes.plan = String(source.plan);
+  if (source?.seat_limit !== undefined && source.seat_limit !== null && source.seat_limit !== '') {
+    changes.seat_limit = Math.round(Number(source.seat_limit));
+  }
+  return changes;
+}
+
+// The workspace keeps the invitation, so the invited person is linked to this
+// company when they sign in rather than being offered a workspace of their own.
+async function recordMembership(svc: any, organization: any, invite: any) {
+  const email = normalizeEmail(invite.email);
+  const members = Array.from(new Set([
+    ...(organization.member_emails || []).map(normalizeEmail).filter(Boolean),
+    email,
+  ]));
+  const pending = (organization.pending_invites || [])
+    .filter((item: any) => normalizeEmail(item?.email) !== email);
+  pending.push({ ...invite, email });
+  await svc.entities.Organization.update(organization.id, { member_emails: members, pending_invites: pending });
+}
+
+function userView(user: any, organizations: Map<string, any>) {
+  const organization = organizations.get(String(user?.organization_id || ''));
+  return {
+    id: user?.id || '',
+    email: user?.email || '',
+    full_name: user?.full_name || user?.email || '',
+    role: user?.role || 'user',
+    user_level: user?.user_level || '',
+    job_title: user?.job_title || '',
+    organization_id: user?.organization_id || '',
+    organization_name: organization?.name || '',
+    created_date: user?.created_date || null,
+  };
+}
 
 function listItems(value: any): any[] {
   return Array.isArray(value) ? value : value?.items || [];
@@ -100,6 +172,281 @@ export default async function (req: Request): Promise<Response> {
       if (status === 'trial') changes.trial_ends_at = new Date(Date.now() + TRIAL_RESET_DAYS * DAY_MS).toISOString();
       const updated = await svc.entities.Organization.update(organizationId, changes);
       return Response.json({ organization: updated });
+    }
+
+    if (action === 'create_workspace') {
+      const name = String(body.name || '').trim().slice(0, 120);
+      if (!name) return Response.json({ error: 'Workspace name is required' }, { status: 400 });
+      const ownerEmail = normalizeEmail(body.owner_email);
+      if (ownerEmail && !EMAIL_PATTERN.test(ownerEmail)) {
+        return Response.json({ error: 'Enter a valid owner email address' }, { status: 400 });
+      }
+      const plan = PLANS.has(String(body.plan)) ? String(body.plan) : 'free';
+      const requestedSeats = Number(body.seat_limit);
+      const planSeats = PLAN_SEATS[plan];
+      const seatLimit = Number.isFinite(requestedSeats) && requestedSeats > 0
+        ? Math.round(requestedSeats)
+        : (planSeats === null ? 1000 : planSeats ?? 5);
+
+      const organization: any = await svc.entities.Organization.create({
+        name,
+        owner_email: ownerEmail,
+        plan,
+        plan_status: 'trial',
+        trial_ends_at: new Date(Date.now() + TRIAL_RESET_DAYS * DAY_MS).toISOString(),
+        seat_limit: seatLimit,
+        member_emails: ownerEmail ? [ownerEmail] : [],
+        pending_invites: ownerEmail ? [{ email: ownerEmail, role: 'admin', full_name: name }] : [],
+        settings: {},
+      });
+
+      // Every new workspace opens with the same starter library of forms.
+      await seedStarterForms(svc, organization.id).catch(() => null);
+
+      let seatsUsed = 0;
+      if (ownerEmail) {
+        const owner = (await svc.entities.User.filter({ email: ownerEmail }, '-created_date', 1))[0];
+        // An existing account with no workspace joins this one straight away.
+        if (owner && !owner.organization_id) {
+          await svc.entities.User.update(owner.id, { organization_id: organization.id, role: 'admin' }).catch(() => null);
+        }
+        if (owner) {
+          await svc.entities.Employee.create({
+            organization_id: organization.id,
+            user_id: owner.id,
+            email: ownerEmail,
+            full_name: owner.full_name || ownerEmail,
+            role: 'admin',
+          }).catch(() => null);
+          seatsUsed = 1;
+        }
+      }
+
+      return Response.json({ organization: tenantView(organization, seatsUsed) });
+    }
+
+    if (action === 'update_workspace') {
+      const organizationId = String(body.organization_id || '');
+      if (!organizationId) return Response.json({ error: 'organization_id is required' }, { status: 400 });
+      const source = body.changes || {};
+      const invalid = validateWorkspaceChanges(source);
+      if (invalid) return Response.json({ error: invalid }, { status: 400 });
+
+      const changes = workspaceChanges(source);
+      // A new owner email is also made a member, so they are linked on sign-in.
+      if (changes.owner_email) {
+        const current: any = await svc.entities.Organization.get(organizationId).catch(() => null);
+        const members = Array.from(new Set([
+          ...(current?.member_emails || []).map(normalizeEmail).filter(Boolean),
+          changes.owner_email,
+        ]));
+        changes.member_emails = members;
+      }
+
+      const updated = await svc.entities.Organization.update(organizationId, changes);
+      return Response.json({ organization: updated });
+    }
+
+    if (action === 'list_users') {
+      const organizationId = String(body.organization_id || '');
+      const term = String(body.search || '').trim().toLowerCase().slice(0, 120);
+      const query: any = organizationId ? { organization_id: organizationId } : {};
+
+      const [users, organizations] = await Promise.all([
+        svc.entities.User.filter(query, '-created_date', 500),
+        svc.entities.Organization.list('-created_date', 500),
+      ]);
+
+      const orgs = listItems(organizations);
+      const orgMap = new Map(orgs.map((item: any) => [item.id, item]));
+      const rows: any[] = listItems(users).map((item: any) => userView(item, orgMap));
+
+      // People who were invited but have not signed in yet still belong here, so
+      // an owner can see the whole picture and not just accepted accounts.
+      const known = new Set(rows.map((row: any) => row.email.toLowerCase()));
+      for (const organization of orgs) {
+        if (organizationId && organization.id !== organizationId) continue;
+        for (const invite of organization.pending_invites || []) {
+          const email = normalizeEmail(invite?.email);
+          if (!email || known.has(email)) continue;
+          known.add(email);
+          rows.push({
+            id: `invite:${organization.id}:${email}`,
+            email,
+            full_name: invite.full_name || email,
+            role: invite.role || 'user',
+            user_level: invite.user_level || '',
+            job_title: invite.job_title || '',
+            organization_id: organization.id,
+            organization_name: organization.name || '',
+            created_date: null,
+            pending: true,
+          });
+        }
+      }
+
+      const visible = term
+        ? rows.filter((row: any) =>
+          row.email.toLowerCase().includes(term)
+          || row.full_name.toLowerCase().includes(term)
+          || row.organization_name.toLowerCase().includes(term))
+        : rows;
+
+      return Response.json({
+        users: visible,
+        workspaces: orgs.map((item: any) => ({ id: item.id, name: item.name || 'Untitled workspace' })),
+        metrics: {
+          total: visible.length,
+          admins: visible.filter((row: any) => row.role === 'admin').length,
+          unassigned: visible.filter((row: any) => !row.organization_id).length,
+        },
+      });
+    }
+
+    if (action === 'create_user') {
+      const email = normalizeEmail(body.email);
+      if (!EMAIL_PATTERN.test(email)) return Response.json({ error: 'Enter a valid email address' }, { status: 400 });
+      const organizationId = String(body.organization_id || '');
+      if (!organizationId) return Response.json({ error: 'Choose a workspace for this user' }, { status: 400 });
+      const organization: any = await svc.entities.Organization.get(organizationId).catch(() => null);
+      if (!organization) return Response.json({ error: 'Workspace not found' }, { status: 404 });
+
+      const role = APP_ROLES.has(String(body.role)) ? String(body.role) : 'user';
+      const fullName = String(body.full_name || '').trim().slice(0, 120) || email;
+      const existing = (await svc.entities.User.filter({ email }, '-created_date', 1))[0];
+
+      if (existing?.organization_id && existing.organization_id !== organizationId) {
+        const current: any = await svc.entities.Organization.get(existing.organization_id).catch(() => null);
+        return Response.json({
+          error: `${email} already belongs to ${current?.name || 'another workspace'}. Move them from the users list instead.`,
+        }, { status: 409 });
+      }
+
+      // The login invite itself is sent from the console screen; here the account
+      // is linked to the workspace and the invitation recorded, so they land in
+      // this company when they accept.
+      if (existing) {
+        await svc.entities.User.update(existing.id, {
+          organization_id: organizationId,
+          role,
+          ...(body.full_name ? { full_name: fullName } : {}),
+        });
+      }
+
+      await recordMembership(svc, organization, {
+        email,
+        full_name: fullName,
+        role,
+        user_level: String(body.user_level || ''),
+      });
+
+      const record = {
+        organization_id: organizationId,
+        email,
+        full_name: fullName,
+        role,
+        user_level: String(body.user_level || ''),
+        job_title: String(body.job_title || ''),
+        user_id: existing?.id,
+      };
+      const listed = listItems(await svc.entities.Employee.filter({ organization_id: organizationId, email }, { limit: 1 }))[0];
+      const entry = listed
+        ? await svc.entities.Employee.update(listed.id, record)
+        : await svc.entities.Employee.create(record);
+
+      return Response.json({
+        user: userView(existing || { email, full_name: fullName, role, organization_id: organizationId }, new Map([[organizationId, organization]])),
+        entry,
+      });
+    }
+
+    if (action === 'update_user') {
+      const userId = String(body.user_id || '');
+      if (!userId) return Response.json({ error: 'user_id is required' }, { status: 400 });
+      // A malformed id is simply "not found", not a server error.
+      const target: any = await svc.entities.User.filter({ id: userId }, '-created_date', 1)
+        .then((rows: any) => (Array.isArray(rows) ? rows[0] : null))
+        .catch(() => null);
+      if (!target) return Response.json({ error: 'User not found' }, { status: 404 });
+
+      const source = body.changes || {};
+      const changes: any = {};
+      for (const key of USER_TEXT_FIELDS) {
+        if (source[key] !== undefined) changes[key] = String(source[key] ?? '').trim();
+      }
+      if (source.role !== undefined) {
+        if (!APP_ROLES.has(String(source.role))) return Response.json({ error: 'Unknown role' }, { status: 400 });
+        changes.role = String(source.role);
+      }
+
+      const email = normalizeEmail(target.email);
+      const nextOrgId = source.organization_id !== undefined
+        ? String(source.organization_id || '')
+        : String(target.organization_id || '');
+
+      if (nextOrgId && nextOrgId !== target.organization_id) {
+        const next: any = await svc.entities.Organization.get(nextOrgId).catch(() => null);
+        if (!next) return Response.json({ error: 'Workspace not found' }, { status: 404 });
+        changes.organization_id = nextOrgId;
+
+        // The directory record follows the person into their new workspace.
+        const records = listItems(await svc.entities.Employee.filter({ email }, '-created_date', 10));
+        const here = records.find((item: any) => item.organization_id === target.organization_id);
+        const there = records.find((item: any) => item.organization_id === nextOrgId);
+        if (here && !there) {
+          await svc.entities.Employee.update(here.id, { organization_id: nextOrgId });
+        } else if (!there) {
+          await svc.entities.Employee.create({
+            organization_id: nextOrgId,
+            user_id: target.id,
+            email,
+            full_name: target.full_name || email,
+            role: changes.role || target.role || 'user',
+          });
+        }
+
+        if (target.organization_id) {
+          const previous: any = await svc.entities.Organization.get(target.organization_id).catch(() => null);
+          if (previous) {
+            await svc.entities.Organization.update(previous.id, {
+              member_emails: (previous.member_emails || []).filter((value: string) => normalizeEmail(value) !== email),
+              pending_invites: (previous.pending_invites || []).filter((item: any) => normalizeEmail(item?.email) !== email),
+            });
+          }
+        }
+
+        await recordMembership(svc, next, {
+          email,
+          full_name: changes.full_name || target.full_name || email,
+          role: changes.role || target.role || 'user',
+          user_level: changes.user_level ?? target.user_level ?? '',
+        });
+      } else if (changes.role !== undefined || changes.full_name !== undefined || changes.user_level !== undefined) {
+        // Keep the workspace directory in step with the account.
+        const listed = listItems(await svc.entities.Employee.filter({
+          organization_id: target.organization_id || '',
+          email,
+        }, { limit: 1 }))[0];
+        if (listed) {
+          const sync: any = {};
+          if (changes.role !== undefined) sync.role = changes.role;
+          if (changes.full_name !== undefined) sync.full_name = changes.full_name;
+          if (changes.user_level !== undefined) sync.user_level = changes.user_level;
+          await svc.entities.Employee.update(listed.id, sync);
+        }
+      }
+
+      const updated = await svc.entities.User.update(userId, changes);
+      const organization: any = changes.organization_id
+        ? await svc.entities.Organization.get(changes.organization_id).catch(() => null)
+        : null;
+      const orgMap = new Map(organization ? [[organization.id, organization]] : []);
+      if (target.organization_id && !organization) {
+        const current: any = await svc.entities.Organization.get(target.organization_id).catch(() => null);
+        if (current) orgMap.set(current.id, current);
+      }
+
+      return Response.json({ user: userView(updated, orgMap) });
     }
 
     const filter = String(body.filter || 'all');

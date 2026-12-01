@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, Menu } from 'lucide-react';
+import { Bell, Menu, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -13,6 +13,15 @@ export default function TopBar({ user, onMobileMenuOpen, org }) {
       if (!user?.email) return [];
       return base44.entities.Notification.filter({ recipient_email: user.email, is_read: false }, '-created_date', 10);
     },
+    enabled: !!user?.email,
+  });
+
+  // Only the platform owner sees the way into the internal console.
+  const { data: ownerStatus } = useQuery({
+    queryKey: ['platform-owner-status'],
+    queryFn: async () => (await base44.functions.invoke('platformOwnerStatus', {})).data,
+    retry: false,
+    staleTime: 5 * 60 * 1000,
     enabled: !!user?.email,
   });
 
@@ -33,6 +42,15 @@ export default function TopBar({ user, onMobileMenuOpen, org }) {
       </div>
 
       <div className="flex items-center gap-2">
+        {ownerStatus?.is_platform_owner && (
+          <Link
+            to="/owner-console"
+            title="Platform console"
+            className="p-2 rounded-lg hover:bg-accent transition-colors"
+          >
+            <ShieldCheck className="h-5 w-5 text-primary" />
+          </Link>
+        )}
         <Link to="/notifications" className="relative p-2 rounded-lg hover:bg-accent transition-colors">
           <Bell className="h-5 w-5 text-muted-foreground" />
           {unreadCount > 0 && (

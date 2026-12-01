@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 const LINKS = [
   { to: '/owner-dashboard', label: 'Overview' },
   { to: '/owner-console', label: 'Workspaces' },
+  { to: '/owner-users', label: 'Users' },
 ];
 
 export default function OwnerConsoleNav() {

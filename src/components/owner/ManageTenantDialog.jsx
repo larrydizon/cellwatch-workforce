@@ -5,6 +5,8 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import WorkspaceDetailsForm from '@/components/owner/WorkspaceDetailsForm';
+import WorkspaceMembers from '@/components/owner/WorkspaceMembers';
 
 const EXTEND_OPTIONS = [7, 14, 30];
 
@@ -33,7 +35,7 @@ export default function ManageTenantDialog({ tenant, onOpenChange, onDone }) {
 
   return (
     <Dialog open={!!tenant} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{tenant?.name}</DialogTitle>
           <DialogDescription>
@@ -77,6 +79,14 @@ export default function ManageTenantDialog({ tenant, onOpenChange, onDone }) {
                 </Button>
               ))}
             </div>
+          </div>
+
+          <div className="border-t border-border pt-4">
+            <WorkspaceDetailsForm key={tenant?.id} tenant={tenant} onSaved={onDone} />
+          </div>
+
+          <div className="border-t border-border pt-4">
+            <WorkspaceMembers organizationId={tenant?.id} />
           </div>
         </div>
       </DialogContent>
