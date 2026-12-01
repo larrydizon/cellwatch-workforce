@@ -141,6 +141,11 @@ test('archived membership cannot be reclaimed through a stale invitation',async(
  const r=await f.invoke('organizationCommand',{action:'claim_invite'});assert.equal(r.status,200);assert.equal(r.body.organization,null);
 });
 
+test('time entries cannot be created directly by app users to bypass clock-in checks',()=>{
+ const schema=JSON.parse(fs.readFileSync('base44/entities/TimeEntry.jsonc','utf8'));
+ assert.deepEqual(schema.rls.create,{user_condition:{collaborator_role:'editor'}});
+});
+
 test('clock-in requires a job for workers, owners and manager-assisted shifts',async()=>{
  for(const [actor,action] of [['worker','clock_in'],['boss','clock_in'],['boss','admin_clock_in']]){
   const f=fixture(actor);
