@@ -383,7 +383,7 @@ export default function TimeClock() {
             </SelectTrigger>
             <SelectContent>
               {jobs.map(job => (
-                <SelectItem key={job.id} value={job.id} disabled={!isAssignedJob(job) && !job.open_to_all && !['admin', 'operations_manager', 'supervisor'].includes(user?.role)}>
+                <SelectItem key={job.id} value={job.id} className={isAssignedJob(job) ? 'bg-success/15 text-success font-semibold focus:bg-success/25 focus:text-success' : ''} disabled={!isAssignedJob(job) && !job.open_to_all && !['admin', 'operations_manager', 'supervisor'].includes(user?.role)}>
                   {job.job_number} – {job.title}{isAssignedJob(job) ? ' · Assigned to you' : ''}
                 </SelectItem>
               ))}
