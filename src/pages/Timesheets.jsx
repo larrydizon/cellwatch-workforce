@@ -48,6 +48,20 @@ export default function Timesheets() {
 
   const approveMutation = useMutation({
     mutationFn: /** @param {string} id */ (id) => runTimeEntryCommand('approve', { entry_id: id }),
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: ['timesheets'] });
+      const previous = queryClient.getQueriesData({ queryKey: ['timesheets'] });
+      queryClient.setQueriesData({ queryKey: ['timesheets'] }, (old) =>
+        Array.isArray(old)
+          ? old.map((entry) => (entry.id === id ? { ...entry, status: 'approved' } : entry))
+          : old
+      );
+      return { previous };
+    },
+    onError: (error, id, context) => {
+      context?.previous?.forEach(([key, data]) => queryClient.setQueryData(key, data));
+      toast.error('Could not approve timesheet');
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['timesheets'] });
       toast.success('Timesheet approved');
@@ -56,6 +70,20 @@ export default function Timesheets() {
 
   const rejectMutation = useMutation({
     mutationFn: /** @param {string} id */ (id) => runTimeEntryCommand('reject', { entry_id: id }),
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: ['timesheets'] });
+      const previous = queryClient.getQueriesData({ queryKey: ['timesheets'] });
+      queryClient.setQueriesData({ queryKey: ['timesheets'] }, (old) =>
+        Array.isArray(old)
+          ? old.map((entry) => (entry.id === id ? { ...entry, status: 'rejected' } : entry))
+          : old
+      );
+      return { previous };
+    },
+    onError: (error, id, context) => {
+      context?.previous?.forEach(([key, data]) => queryClient.setQueryData(key, data));
+      toast.error('Could not reject timesheet');
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['timesheets'] });
       toast.success('Timesheet rejected');

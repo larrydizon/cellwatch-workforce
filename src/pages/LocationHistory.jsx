@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import PageHeader from '@/components/common/PageHeader';
 import moment from 'moment';
 import { MapPin, Loader2, Camera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -164,14 +165,14 @@ export default function LocationHistory() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight font-display">Location History</h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          {canViewAll
+      <PageHeader
+        title="Location History"
+        subtitle={
+          canViewAll
             ? 'Trace where a worker went, and confirm office and remote presence for the day.'
-            : 'Your own trail and presence checks for the day.'}
-        </p>
-      </div>
+            : 'Your own trail and presence checks for the day.'
+        }
+      />
 
       <LocationHistoryFilters
         canViewAll={canViewAll}

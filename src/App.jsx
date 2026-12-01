@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
@@ -8,38 +9,48 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ProtectedRoute from '@/components/ProtectedRoute';
 
 import AppLayout from '@/components/layout/AppLayout';
-import Dashboard from '@/pages/Dashboard';
-import Employees from '@/pages/Employees';
-import Schedule from '@/pages/Schedule';
-import Jobs from '@/pages/Jobs';
-import TimeClock from '@/pages/TimeClock';
-import Timesheets from '@/pages/Timesheets';
-import Chat from '@/pages/Chat';
-import Notifications from '@/pages/Notifications';
-import Profile from '@/pages/Profile';
-import Settings from '@/pages/Settings';
-import CompanyProfile from '@/pages/CompanyProfile';
-import Leave from '@/pages/Leave';
-import AdminOverview from '@/pages/AdminOverview';
-import Forms from '@/pages/Forms';
-import CompanyAssistant from '@/pages/CompanyAssistant';
-import LocationHistory from '@/pages/LocationHistory';
-import DailyReports from '@/pages/DailyReports';
-import AuditLog from '@/pages/AuditLog';
-import MyForms from '@/pages/MyForms';
-import Onboarding from '@/pages/Onboarding';
-import OwnerConsole from '@/pages/OwnerConsole';
-import OwnerUsers from '@/pages/OwnerUsers';
-import OwnerDashboard from '@/pages/OwnerDashboard';
-import Billing from '@/pages/Billing';
-import Payroll from '@/pages/Payroll';
-import Landing from '@/pages/Landing';
-import Privacy from '@/pages/Privacy';
-import Terms from '@/pages/Terms';
-import Login from '@/pages/Login';
-import Register from '@/pages/Register';
-import ForgotPassword from '@/pages/ForgotPassword';
-import ResetPassword from '@/pages/ResetPassword';
+
+// Pages load on demand so the app shell paints immediately (important in the
+// iOS WebView, where the first paint is what the user sees).
+const Dashboard = lazy(() => import('@/pages/Dashboard'));
+const Employees = lazy(() => import('@/pages/Employees'));
+const Schedule = lazy(() => import('@/pages/Schedule'));
+const Jobs = lazy(() => import('@/pages/Jobs'));
+const TimeClock = lazy(() => import('@/pages/TimeClock'));
+const Timesheets = lazy(() => import('@/pages/Timesheets'));
+const Chat = lazy(() => import('@/pages/Chat'));
+const Notifications = lazy(() => import('@/pages/Notifications'));
+const Profile = lazy(() => import('@/pages/Profile'));
+const Settings = lazy(() => import('@/pages/Settings'));
+const CompanyProfile = lazy(() => import('@/pages/CompanyProfile'));
+const Leave = lazy(() => import('@/pages/Leave'));
+const AdminOverview = lazy(() => import('@/pages/AdminOverview'));
+const Forms = lazy(() => import('@/pages/Forms'));
+const CompanyAssistant = lazy(() => import('@/pages/CompanyAssistant'));
+const LocationHistory = lazy(() => import('@/pages/LocationHistory'));
+const DailyReports = lazy(() => import('@/pages/DailyReports'));
+const AuditLog = lazy(() => import('@/pages/AuditLog'));
+const MyForms = lazy(() => import('@/pages/MyForms'));
+const Onboarding = lazy(() => import('@/pages/Onboarding'));
+const OwnerConsole = lazy(() => import('@/pages/OwnerConsole'));
+const OwnerUsers = lazy(() => import('@/pages/OwnerUsers'));
+const OwnerDashboard = lazy(() => import('@/pages/OwnerDashboard'));
+const Billing = lazy(() => import('@/pages/Billing'));
+const Payroll = lazy(() => import('@/pages/Payroll'));
+const Landing = lazy(() => import('@/pages/Landing'));
+const Privacy = lazy(() => import('@/pages/Privacy'));
+const Terms = lazy(() => import('@/pages/Terms'));
+const Login = lazy(() => import('@/pages/Login'));
+const Register = lazy(() => import('@/pages/Register'));
+const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('@/pages/ResetPassword'));
+const Mfa = lazy(() => import('@/pages/Mfa'));
+
+const RouteFallback = () => (
+  <div className="flex items-center justify-center min-h-[60vh]">
+    <div className="w-7 h-7 border-4 border-muted border-t-primary rounded-full animate-spin"></div>
+  </div>
+);
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError } = useAuth();
@@ -61,46 +72,49 @@ const AuthenticatedApp = () => {
   }
 
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/mfa" element={<Mfa />} />
 
-      <Route
-        element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}
-      >
-        <Route path="/onboarding" element={<Onboarding />} />
-        <Route path="/owner-console" element={<OwnerConsole />} />
-        <Route path="/owner-users" element={<OwnerUsers />} />
-        <Route path="/owner-dashboard" element={<OwnerDashboard />} />
-        <Route element={<AppLayout />}>
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/employees" element={<Employees />} />
-          <Route path="/schedule" element={<Schedule />} />
-          <Route path="/jobs" element={<Jobs />} />
-          <Route path="/time-clock" element={<TimeClock />} />
-          <Route path="/location-history" element={<LocationHistory />} />
-          <Route path="/timesheets" element={<Timesheets />} />
-          <Route path="/daily-reports" element={<DailyReports />} />
-          <Route path="/audit-log" element={<AuditLog />} />
-          <Route path="/chat" element={<Chat />} />
-          <Route path="/notifications" element={<Notifications />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/company-profile" element={<CompanyProfile />} />
-          <Route path="/leave" element={<Leave />} />
-          <Route path="/admin-overview" element={<AdminOverview />} />
-          <Route path="/forms" element={<Forms />} />
-          <Route path="/assistant" element={<CompanyAssistant />} />
-          <Route path="/my-forms" element={<MyForms />} />
-          <Route path="/billing" element={<Billing />} />
-          <Route path="/payroll" element={<Payroll />} />
+        <Route
+          element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}
+        >
+          <Route path="/onboarding" element={<Onboarding />} />
+          <Route path="/owner-console" element={<OwnerConsole />} />
+          <Route path="/owner-users" element={<OwnerUsers />} />
+          <Route path="/owner-dashboard" element={<OwnerDashboard />} />
+          <Route element={<AppLayout />}>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/employees" element={<Employees />} />
+            <Route path="/schedule" element={<Schedule />} />
+            <Route path="/jobs" element={<Jobs />} />
+            <Route path="/time-clock" element={<TimeClock />} />
+            <Route path="/location-history" element={<LocationHistory />} />
+            <Route path="/timesheets" element={<Timesheets />} />
+            <Route path="/daily-reports" element={<DailyReports />} />
+            <Route path="/audit-log" element={<AuditLog />} />
+            <Route path="/chat" element={<Chat />} />
+            <Route path="/notifications" element={<Notifications />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/company-profile" element={<CompanyProfile />} />
+            <Route path="/leave" element={<Leave />} />
+            <Route path="/admin-overview" element={<AdminOverview />} />
+            <Route path="/forms" element={<Forms />} />
+            <Route path="/assistant" element={<CompanyAssistant />} />
+            <Route path="/my-forms" element={<MyForms />} />
+            <Route path="/billing" element={<Billing />} />
+            <Route path="/payroll" element={<Payroll />} />
+          </Route>
         </Route>
-      </Route>
 
-      <Route path="*" element={<PageNotFound />} />
-    </Routes>
+        <Route path="*" element={<PageNotFound />} />
+      </Routes>
+    </Suspense>
   );
 };
 
@@ -109,12 +123,14 @@ function App() {
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
         <Router>
-          <Routes>
-            <Route path="/" element={<Landing />} />
-            <Route path="/privacy" element={<Privacy />} />
-            <Route path="/terms" element={<Terms />} />
-            <Route path="/*" element={<AuthenticatedApp />} />
-          </Routes>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              <Route path="/" element={<Landing />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
+              <Route path="/*" element={<AuthenticatedApp />} />
+            </Routes>
+          </Suspense>
         </Router>
         <Toaster />
       </QueryClientProvider>

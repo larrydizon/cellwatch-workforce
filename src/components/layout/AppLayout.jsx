@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useOutlet } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Sidebar from './Sidebar';
 import MobileNav from './MobileNav';
 import TopBar from './TopBar';
+import PullToRefresh from './PullToRefresh';
 import { cn } from '@/lib/utils';
 import { base44 } from '@/api/base44Client';
 import { isAdminUser } from '@/lib/employeeProfile';
@@ -52,6 +54,8 @@ export default function AppLayout() {
   const [user, setUser] = useState(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const reduceMotion = useReducedMotion();
+  const outlet = useOutlet({ user });
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
@@ -153,10 +157,22 @@ export default function AppLayout() {
         collapsed ? "md:ml-[64px]" : "md:ml-[240px]"
       )}>
         <TopBar user={user} onMobileMenuOpen={() => setMobileOpen(true)} org={orgState.org} />
-        <main className="p-4 md:p-6 pb-24 md:pb-6 min-h-[calc(100vh-4rem)]">
+        <main className="p-4 pb-24 md:p-6 md:pb-6 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:pl-6 md:pr-6 min-h-[calc(100vh-4rem)]">
           {isAdmin && <PlanStatusBanner orgState={orgState} />}
           <LocationConsentProvider user={user}>
-            <Outlet context={{ user }} />
+            <PullToRefresh>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={location.pathname}
+                  initial={reduceMotion ? false : { opacity: 0, x: 12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -12 }}
+                  transition={{ duration: 0.18, ease: 'easeOut' }}
+                >
+                  {outlet}
+                </motion.div>
+              </AnimatePresence>
+            </PullToRefresh>
             <LocationConsentNotice />
             <PresenceConsentNotice />
           </LocationConsentProvider>

@@ -1,4 +1,5 @@
 import { readAll } from '@/lib/readAll';
+import PageHeader from '@/components/common/PageHeader';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -76,10 +77,10 @@ export default function MyForms() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">My Forms</h1>
-        <p className="text-muted-foreground text-sm mt-1">Forms assigned to you, your completed forms, and certificates & training</p>
-      </div>
+      <PageHeader
+        title="My Forms"
+        subtitle="Forms assigned to you, your completed forms, and certificates & training"
+      />
 
       <div className="flex items-center gap-1 bg-muted rounded-lg p-1 w-full sm:w-auto sm:inline-flex">
         {tabs.map(t => (

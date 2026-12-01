@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PageHeader from '@/components/common/PageHeader';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { useOutletContext } from 'react-router-dom';
@@ -48,12 +49,11 @@ export default function DailyReports() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Daily Reports</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            {isAdmin ? `${reports.length} reports` : 'What you have reported each day'}
-          </p>
-        </div>
+        <PageHeader
+          title="Daily Reports"
+          subtitle={isAdmin ? `${reports.length} reports` : 'What you have reported each day'}
+          className="flex-1"
+        />
         {isAdmin && (
           <div className="flex items-center gap-2">
             <Select value={employeeFilter} onValueChange={setEmployeeFilter}>

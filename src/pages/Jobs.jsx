@@ -67,6 +67,20 @@ export default function Jobs() {
 
   const statusMutation = useMutation({
     mutationFn: /** @param {any} input */ ({ id, status }) => base44.entities.Job.update(id, { status }),
+    onMutate: async ({ id, status }) => {
+      await queryClient.cancelQueries({ queryKey: ['jobs'] });
+      const previous = queryClient.getQueriesData({ queryKey: ['jobs'] });
+      queryClient.setQueriesData({ queryKey: ['jobs'] }, (old) =>
+        Array.isArray(old)
+          ? old.map((job) => (job.id === id ? { ...job, status } : job))
+          : old
+      );
+      return { previous };
+    },
+    onError: (error, variables, context) => {
+      context?.previous?.forEach(([key, data]) => queryClient.setQueryData(key, data));
+      toast.error('Could not update job status');
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
       toast.success('Job status updated');

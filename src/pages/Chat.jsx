@@ -61,6 +61,27 @@ export default function Chat() {
         last_message_by: user.email,
       });
     },
+    onMutate: async (content) => {
+      await queryClient.cancelQueries({ queryKey: ['messages', activeConvo?.id] });
+      const previous = queryClient.getQueriesData({ queryKey: ['messages', activeConvo?.id] });
+      const optimistic = {
+        id: `optimistic-${Date.now()}`,
+        conversation_id: activeConvo?.id,
+        sender_email: user.email,
+        sender_name: user.full_name,
+        content,
+        created_date: new Date().toISOString(),
+      };
+      queryClient.setQueryData(['messages', activeConvo?.id], (old) =>
+        Array.isArray(old) ? [...old, optimistic] : [optimistic]
+      );
+      setMsgText('');
+      return { previous };
+    },
+    onError: (error, content, context) => {
+      context?.previous?.forEach(([key, data]) => queryClient.setQueryData(key, data));
+      setMsgText(content);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['messages', activeConvo?.id] });
       queryClient.invalidateQueries({ queryKey: ['conversations'] });

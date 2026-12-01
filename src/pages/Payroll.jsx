@@ -1,4 +1,5 @@
 import { readAll } from '@/lib/readAll';
+import PageHeader from '@/components/common/PageHeader';
 import React, { useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -149,12 +150,11 @@ export default function Payroll() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Payroll</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Generate payroll from approved timesheets
-          </p>
-        </div>
+        <PageHeader
+          title="Payroll"
+          subtitle="Generate payroll from approved timesheets"
+          className="flex-1"
+        />
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="new">New Run</TabsTrigger>

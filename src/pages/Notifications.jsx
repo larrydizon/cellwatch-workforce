@@ -30,6 +30,19 @@ export default function Notifications() {
 
   const markReadMutation = useMutation({
     mutationFn: /** @param {string} id */ (id) => base44.entities.Notification.update(id, { is_read: true }),
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const previous = queryClient.getQueriesData({ queryKey: ['notifications'] });
+      queryClient.setQueriesData({ queryKey: ['notifications'] }, (old) =>
+        Array.isArray(old)
+          ? old.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+          : old
+      );
+      return { previous };
+    },
+    onError: (error, id, context) => {
+      context?.previous?.forEach(([key, data]) => queryClient.setQueryData(key, data));
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
@@ -37,6 +50,17 @@ export default function Notifications() {
     mutationFn: async () => {
       const unread = notifications.filter(n => !n.is_read);
       await Promise.all(unread.map(n => base44.entities.Notification.update(n.id, { is_read: true })));
+    },
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const previous = queryClient.getQueriesData({ queryKey: ['notifications'] });
+      queryClient.setQueriesData({ queryKey: ['notifications'] }, (old) =>
+        Array.isArray(old) ? old.map((n) => ({ ...n, is_read: true })) : old
+      );
+      return { previous };
+    },
+    onError: (error, variables, context) => {
+      context?.previous?.forEach(([key, data]) => queryClient.setQueryData(key, data));
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });

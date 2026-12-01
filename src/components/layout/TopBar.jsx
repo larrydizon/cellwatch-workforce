@@ -30,7 +30,7 @@ export default function TopBar({ user, onMobileMenuOpen, org }) {
   const unreadCount = notifications.length;
 
   return (
-    <header className="h-16 border-b border-border bg-card/80 backdrop-blur-sm flex items-center justify-between px-4 md:px-6 sticky top-0 z-30">
+    <header className="min-h-16 border-b border-border bg-card/80 backdrop-blur-sm flex items-center justify-between px-4 md:px-6 pt-[env(safe-area-inset-top)] sticky top-0 z-30">
       <div className="flex items-center gap-3">
         <button onClick={onMobileMenuOpen} className="md:hidden p-2 -ml-2 rounded-lg hover:bg-accent">
           <Menu className="h-5 w-5" />

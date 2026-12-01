@@ -148,6 +148,30 @@
   h1, h2, h3 {
     @apply font-heading;
   }
+
+  /* Native-feeling app shell: no rubber-band page bounce, no overscroll chaining */
+  html,
+  body {
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* App chrome behaves like UI, not like selectable document text */
+  button,
+  nav a,
+  [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Everything that is not app chrome keeps the browser's normal selection */
+  input,
+  textarea,
+  [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
 }
 
 @layer components {
@@ -165,4 +189,23 @@
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+/* Inner scroll regions never chain their overscroll to the page */
+main,
+[class*="overflow-y-auto"],
+[class*="overflow-auto"],
+[class*="overflow-x-auto"] {
+  overscroll-behavior: contain;
+}
+
+/* Mobile readability floor — desktop sizes are untouched */
+@media (max-width: 767px) {
+  body {
+    font-size: 14px;
+  }
+  .text-xs {
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
 }

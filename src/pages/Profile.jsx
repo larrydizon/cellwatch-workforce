@@ -6,12 +6,18 @@ import { LogOut } from 'lucide-react';
 import EmployeeProfileForm from '@/components/profile/EmployeeProfileForm';
 import CertificatesList from '@/components/profile/CertificatesList';
 import LocationTrackingCard from '@/components/profile/LocationTrackingCard';
+import DeleteAccountSection from '@/components/profile/DeleteAccountSection';
+import useOrganization from '@/hooks/useOrganization';
 
 export default function Profile() {
   const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const [profile, setProfile] = useState(user);
+  const { org } = useOrganization(user);
 
   useEffect(() => { setProfile(user); }, [user]);
+
+  const isOwner = !!org?.owner_email && !!user?.email
+    && org.owner_email.toLowerCase() === user.email.toLowerCase();
 
   const refresh = async () => {
     const me = await base44.auth.me();
@@ -38,6 +44,8 @@ export default function Profile() {
           <LogOut className="h-4 w-4" /> Sign Out
         </Button>
       </div>
+
+      {profile && <DeleteAccountSection user={profile} isOwner={isOwner} />}
     </div>
   );
 }
