@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { runTimeEntryCommand } from '@/lib/timeEntries';
 import { listDirectoryMembers } from '@/lib/employeeDirectory';
 import { useOutletContext } from 'react-router-dom';
-import useOrganization from '@/hooks/useOrganization';
+import { readAll } from '@/lib/readAll';
 
 function currentLocation() {
   return new Promise((resolve) => {
@@ -25,8 +25,6 @@ function currentLocation() {
 export default function AdminClockPanel() {
   const queryClient = useQueryClient();
   const { user } = useOutletContext();
-  const { settings, isLoading: settingsLoading } = useOrganization(user);
-  const jobRequired = settings.require_job_clockin !== false;
   const [jobPickerOpen, setJobPickerOpen] = useState(false);
   const [employeeEmail, setEmployeeEmail] = useState('');
   const [jobId, setJobId] = useState('');
@@ -37,8 +35,9 @@ export default function AdminClockPanel() {
   });
 
   const { data: jobs = [] } = useQuery({
-    queryKey: ['admin-clock-jobs'],
-    queryFn: () => base44.entities.Job.list('-created_date', 200),
+    queryKey: ['admin-clock-jobs', user?.organization_id],
+    queryFn: () => readAll(base44.entities.Job, { organization_id: user.organization_id }, '-created_date'),
+    enabled: !!user?.organization_id,
   });
 
   const employee = employees.find(e => e.email === employeeEmail) || null;
@@ -55,9 +54,9 @@ export default function AdminClockPanel() {
     enabled: !!employeeEmail,
   });
 
-  const employeeJobs = jobs.filter(j =>
-    !['completed', 'cancelled', 'invoiced'].includes(j.status) &&
-    ((j.assigned_workers || []).includes(employeeEmail) || j.open_to_all)
+  const employeeJobs = jobs;
+  const isAssignedJob = (job) => (job.assigned_workers || []).some(
+    email => String(email).toLowerCase() === employeeEmail.toLowerCase()
   );
 
   const refresh = () => {
@@ -68,7 +67,7 @@ export default function AdminClockPanel() {
 
   const clockInMutation = useMutation({
     mutationFn: async () => {
-      if (jobRequired && !employeeJobs.some(job => job.id === jobId)) {
+      if (!employeeJobs.some(job => job.id === jobId)) {
         setJobPickerOpen(true);
         throw new Error('Select a job before clocking in this employee');
       }
@@ -145,20 +144,19 @@ export default function AdminClockPanel() {
             </div>
           ) : (
             <div className="space-y-2">
-              <Label>Job {jobRequired ? '*' : '(optional)'}</Label>
+              <Label>Job *</Label>
               <Select value={jobId || undefined} onValueChange={(v) => setJobId(v === ' ' ? '' : v)} open={jobPickerOpen} onOpenChange={setJobPickerOpen}>
                 <SelectTrigger>
                   <SelectValue placeholder="Choose a job..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {!jobRequired && <SelectItem value=" ">No specific job</SelectItem>}
                   {employeeJobs.map(job => (
-                    <SelectItem key={job.id} value={job.id}>{job.job_number} – {job.title}</SelectItem>
+                    <SelectItem key={job.id} value={job.id}>{job.job_number} – {job.title}{isAssignedJob(job) ? ' · Assigned to this employee' : ''}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               {employeeJobs.length === 0 && (
-                <p className="text-xs text-muted-foreground">No jobs are currently assigned to this employee.</p>
+                <p className="text-xs text-muted-foreground">No jobs have been created yet.</p>
               )}
             </div>
           )}
@@ -174,7 +172,7 @@ export default function AdminClockPanel() {
           ) : (
             <Button
               onClick={() => clockInMutation.mutate()}
-              disabled={clockInMutation.isPending || settingsLoading}
+              disabled={clockInMutation.isPending}
               className="w-full h-12 gap-2 rounded-xl bg-success hover:bg-success/90 text-success-foreground"
             >
               <Play className="h-5 w-5" /> Clock in {employeeName}
