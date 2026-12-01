@@ -171,6 +171,43 @@ test('clock-in accepts unassigned company jobs, requires selection and rejects o
  }
 });
 
+test('address lookup is manager-only, tenant-scoped and returns address matches',async()=>{
+ const originalFetch=globalThis.fetch;
+ let fetchCalls=0;
+ globalThis.fetch=async url=>{
+  fetchCalls++;
+  assert.equal(new URL(url).hostname,'photon.komoot.io');
+  assert.equal(new URL(url).searchParams.get('q'),'1 Queen Street, Auckland, New Zealand');
+  return Response.json({features:[
+   {geometry:{coordinates:[174.76,-36.85]},properties:{housenumber:'1',street:'Queen Street',city:'Auckland',country:'New Zealand'}},
+   {geometry:{coordinates:[999,-36]},properties:{name:'Invalid'}}
+  ]});
+ };
+ try{
+  const jobs={Job:[{id:'job',organization_id:'a'},{id:'foreign',organization_id:'b'}]};
+  assert.equal((await fixture('worker',jobs).invoke('geocodeJobAddress',{job_id:'job',address:'1 Queen Street, Auckland, New Zealand'})).status,403);
+  assert.equal((await fixture('boss',jobs).invoke('geocodeJobAddress',{job_id:'foreign',address:'1 Queen Street, Auckland, New Zealand'})).status,404);
+  assert.equal((await fixture('boss',jobs).invoke('geocodeJobAddress',{job_id:'job',address:'short'})).status,400);
+  const f=fixture('boss',jobs);
+  const result=await f.invoke('geocodeJobAddress',{job_id:'job',address:'1 Queen Street, Auckland, New Zealand'});
+  assert.equal(result.status,200);
+  assert.deepEqual(result.body.matches,[{label:'1 Queen Street, Auckland, New Zealand',lat:-36.85,lng:174.76}]);
+  await f.invoke('geocodeJobAddress',{job_id:'job',address:'1 Queen Street, Auckland, New Zealand'});
+  assert.equal(fetchCalls,1);
+ }finally{globalThis.fetch=originalFetch}
+});
+
+test('address lookup reports provider failures without saving a location',async()=>{
+ const originalFetch=globalThis.fetch;
+ globalThis.fetch=async()=>new Response('',{status:503});
+ try{
+  const f=fixture('boss',{Job:[{id:'job',organization_id:'a'}]});
+  const result=await f.invoke('geocodeJobAddress',{job_id:'job',address:'1 Queen Street, Auckland, New Zealand'});
+  assert.equal(result.status,503);
+  assert.ok(!f.calls.some(call=>call.name==='Job'));
+ }finally{globalThis.fetch=originalFetch}
+});
+
 test('open breaks pause effective shift duration',()=>{
  const f=fixture();const {elapsedHours}=f.load('base44/shared/shiftLimits.ts');
  assert.equal(elapsedHours({clock_in:'2026-01-01T00:00:00Z',break_minutes:30,break_start:'2026-01-01T08:00:00Z'},new Date('2026-01-01T09:00:00Z')),7.5);
