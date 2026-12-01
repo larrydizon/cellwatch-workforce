@@ -20,7 +20,9 @@ export function arrivalCandidates(jobs, email) {
 // Require a fresh, sufficiently accurate fix and an uninterrupted stay in the area.
 export function arrivalMatches(jobs, point, since, now = Date.now()) {
   const next = {}, ready = [];
-  if (!point || now - point.capturedAt > ARRIVAL_FRESH_MS || now < point.capturedAt) return { since: next, ready };
+  if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)
+    || Math.abs(point.lat) > 90 || Math.abs(point.lng) > 180 || !Number.isFinite(point.capturedAt)
+    || now - point.capturedAt > ARRIVAL_FRESH_MS || now < point.capturedAt) return { since: next, ready };
   for (const job of jobs) {
     const site = jobArrivalSite(job);
     if (!site || !Number.isFinite(point.accuracy) || point.accuracy > site.radius
