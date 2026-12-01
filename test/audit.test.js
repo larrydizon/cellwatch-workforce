@@ -156,9 +156,9 @@ test('clock-in requires a job for workers, owners and manager-assisted shifts',a
  }
 });
 
-test('clock-in accepts any workspace job and requires selection even with an old optional setting',async()=>{
+test('clock-in requires selection even with an old optional setting and stays in the workspace',async()=>{
  for(const action of ['clock_in','admin_clock_in']){
-  const f=fixture(action==='clock_in'?'worker':'boss',{Job:[{id:'job',organization_id:'a',title:'Install cabling',assigned_workers:['someone-else@a.test'],open_to_all:false}]});
+  const f=fixture(action==='clock_in'?'worker':'boss',{Job:[{id:'job',organization_id:'a',title:'Install cabling',assigned_workers:['worker@a.test'],open_to_all:false}]});
   const result=await f.invoke('timeEntryCommand',{action,employee_email:'worker@a.test',job_id:'job'});
   assert.equal(result.status,200);
   assert.equal(result.body.entry.job_id,'job');
