@@ -85,16 +85,10 @@ export default function ClockInRulesCard({ orgId, settings, canEdit, actorEmail 
           <div>
             <Label>Require a job before clock-in</Label>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Employees must pick the job they are working on, from their assigned jobs or jobs open to everyone
+              Always required. Employees can choose any workspace job. Assigned jobs are marked in the dropdown.
             </p>
           </div>
-          <Switch
-            checked={settings.require_job_clockin !== false}
-            disabled={!canEdit || saving === 'require_job_clockin'}
-            onCheckedChange={(value) =>
-              save({ require_job_clockin: value }, `Require a job before clock-in set to ${value ? 'on' : 'off'}`)
-            }
-          />
+          <span className="text-sm font-medium">Required</span>
         </div>
 
         <div className="border-t border-border pt-4 space-y-3">
