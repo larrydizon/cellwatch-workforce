@@ -32,7 +32,6 @@ export default function TimeClock() {
   const settings = orgState.settings;
   // The admin can lock clock-in to the workspace site
   const site = clockInSite(settings);
-  const jobRequired = settings.require_job_clockin !== false;
   const [currentTime, setCurrentTime] = useState(moment());
   const [selectedJob, setSelectedJob] = useState('');
   const [jobPickerOpen, setJobPickerOpen] = useState(false);
@@ -71,8 +70,9 @@ export default function TimeClock() {
   });
 
   const { data: allJobs = [] } = useQuery({
-    queryKey: ['timeclock-jobs'],
-    queryFn: () => base44.entities.Job.list('-created_date', 100),
+    queryKey: ['timeclock-jobs', user?.organization_id],
+    queryFn: () => readAll(base44.entities.Job, { organization_id: user.organization_id }, '-created_date'),
+    enabled: !!user?.organization_id,
   });
 
   // Load active forms (used to resolve both general pre-start forms and assigned forms)
@@ -91,12 +91,11 @@ export default function TimeClock() {
 
   const isAdmin = user?.role === 'admin';
 
-  const isOpenJob = (job) => job.open_to_all && !(job.assigned_workers || []).includes(user?.email);
-  const activeJobStatuses = (job) => !['completed', 'cancelled', 'invoiced'].includes(job.status);
-
-  // Jobs assigned to the signed-in employee, plus jobs the admin opened to everyone
-  const jobs = allJobs.filter(j => activeJobStatuses(j) && ((j.assigned_workers || []).includes(user?.email) || j.open_to_all));
-  const openJobs = jobs.filter(isOpenJob);
+  // Every workspace job is selectable; assignment is a note, not a restriction.
+  const jobs = allJobs;
+  const isAssignedJob = (job) => (job.assigned_workers || []).some(
+    email => String(email).toLowerCase() === String(user?.email || '').toLowerCase()
+  );
 
   // Only forms assigned directly to this employee block a shift. Induction and
   // training forms are tasks to complete, not clock-in gates.
@@ -187,7 +186,7 @@ export default function TimeClock() {
   const clockInMutation = useMutation({
     mutationFn: async (/** @type {any} */ point) => {
       const job = jobs.find(j => j.id === selectedJob);
-      if (jobRequired && !job) throw new Error('Select the job you are working on first');
+      if (!job) throw new Error('Select the job you are working on first');
       return runTimeEntryCommand('clock_in', {
         job_id: selectedJob || undefined,
         job_title: job?.title || undefined,
@@ -246,9 +245,9 @@ export default function TimeClock() {
   });
 
   const handleClockInClick = async () => {
-    if (jobRequired && !jobs.some(job => job.id === selectedJob)) {
+    if (!jobs.some(job => job.id === selectedJob)) {
       setJobPickerOpen(true);
-      toast.error(jobs.length ? 'Select the job you are working on first' : 'No jobs are available. Ask your admin to assign a job before clocking in.');
+      toast.error(jobs.length ? 'Select the job you are working on first' : 'No jobs are available. Ask your admin to create a job before clocking in.');
       return;
     }
     let point = location;
@@ -377,28 +376,22 @@ export default function TimeClock() {
       {/* Job Selection (when not clocked in) */}
       {!activeEntry && (
         <div className="space-y-2">
-          <Label>Select Job {jobRequired ? '*' : '(optional)'}</Label>
+          <Label>Select Job *</Label>
           <Select value={selectedJob} onValueChange={setSelectedJob} open={jobPickerOpen} onOpenChange={setJobPickerOpen}>
             <SelectTrigger>
               <SelectValue placeholder="Choose the job you're on..." />
             </SelectTrigger>
             <SelectContent>
-              {!jobRequired && <SelectItem value=" ">No specific job</SelectItem>}
-              {jobs.filter(j => !isOpenJob(j)).map(job => (
+              {jobs.map(job => (
                 <SelectItem key={job.id} value={job.id}>
-                  {job.job_number} – {job.title}
-                </SelectItem>
-              ))}
-              {openJobs.map(job => (
-                <SelectItem key={job.id} value={job.id}>
-                  {job.job_number} – {job.title} · open to all
+                  {job.job_number} – {job.title}{isAssignedJob(job) ? ' · Assigned to you' : ''}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           {jobs.length === 0 && (
             <p className="text-xs text-muted-foreground">
-              No jobs are available to you yet. Ask your admin to assign one.
+              No jobs have been created yet. Ask your admin to create one.
             </p>
           )}
         </div>
@@ -444,7 +437,7 @@ export default function TimeClock() {
                 {requiredForms.length} form{requiredForms.length > 1 ? 's' : ''} need completing before clock-in — tap to open
               </button>
             )}
-            {jobRequired && !selectedJob && jobs.length > 0 && (
+            {!selectedJob && jobs.length > 0 && (
               <p className="text-center text-xs text-muted-foreground">
                 Pick the job you're working on to unlock clock-in.
               </p>
