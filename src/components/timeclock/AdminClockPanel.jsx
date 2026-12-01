@@ -151,7 +151,7 @@ export default function AdminClockPanel() {
                 </SelectTrigger>
                 <SelectContent>
                   {employeeJobs.map(job => (
-                    <SelectItem key={job.id} value={job.id}>{job.job_number} – {job.title}{isAssignedJob(job) ? ' · Assigned to this employee' : ''}</SelectItem>
+                    <SelectItem key={job.id} value={job.id} className={isAssignedJob(job) ? 'bg-success/15 text-success font-semibold focus:bg-success/25 focus:text-success' : ''}>{job.job_number} – {job.title}{isAssignedJob(job) ? ' · Assigned to this employee' : ''}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
