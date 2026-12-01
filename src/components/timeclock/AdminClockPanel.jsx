@@ -9,6 +9,8 @@ import moment from 'moment';
 import { toast } from 'sonner';
 import { runTimeEntryCommand } from '@/lib/timeEntries';
 import { listDirectoryMembers } from '@/lib/employeeDirectory';
+import { useOutletContext } from 'react-router-dom';
+import useOrganization from '@/hooks/useOrganization';
 
 function currentLocation() {
   return new Promise((resolve) => {
@@ -22,6 +24,10 @@ function currentLocation() {
 
 export default function AdminClockPanel() {
   const queryClient = useQueryClient();
+  const { user } = useOutletContext();
+  const { settings, isLoading: settingsLoading } = useOrganization(user);
+  const jobRequired = settings.require_job_clockin !== false;
+  const [jobPickerOpen, setJobPickerOpen] = useState(false);
   const [employeeEmail, setEmployeeEmail] = useState('');
   const [jobId, setJobId] = useState('');
 
@@ -51,7 +57,7 @@ export default function AdminClockPanel() {
 
   const employeeJobs = jobs.filter(j =>
     !['completed', 'cancelled', 'invoiced'].includes(j.status) &&
-    (j.assigned_workers || []).includes(employeeEmail)
+    ((j.assigned_workers || []).includes(employeeEmail) || j.open_to_all)
   );
 
   const refresh = () => {
@@ -62,6 +68,10 @@ export default function AdminClockPanel() {
 
   const clockInMutation = useMutation({
     mutationFn: async () => {
+      if (jobRequired && !employeeJobs.some(job => job.id === jobId)) {
+        setJobPickerOpen(true);
+        throw new Error('Select a job before clocking in this employee');
+      }
       const loc = await currentLocation();
       return runTimeEntryCommand('admin_clock_in', {
         employee_email: employee.email,
@@ -75,6 +85,7 @@ export default function AdminClockPanel() {
       refresh();
       toast.success(`${employeeName} clocked in`);
     },
+    onError: (error) => toast.error(error.message || 'Could not clock in. Please try again.'),
   });
 
   const clockOutMutation = useMutation({
@@ -134,13 +145,13 @@ export default function AdminClockPanel() {
             </div>
           ) : (
             <div className="space-y-2">
-              <Label>Job (optional)</Label>
-              <Select value={jobId || ' '} onValueChange={(v) => setJobId(v === ' ' ? '' : v)}>
+              <Label>Job {jobRequired ? '*' : '(optional)'}</Label>
+              <Select value={jobId || undefined} onValueChange={(v) => setJobId(v === ' ' ? '' : v)} open={jobPickerOpen} onOpenChange={setJobPickerOpen}>
                 <SelectTrigger>
                   <SelectValue placeholder="Choose a job..." />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value=" ">No specific job</SelectItem>
+                  {!jobRequired && <SelectItem value=" ">No specific job</SelectItem>}
                   {employeeJobs.map(job => (
                     <SelectItem key={job.id} value={job.id}>{job.job_number} – {job.title}</SelectItem>
                   ))}
@@ -163,7 +174,7 @@ export default function AdminClockPanel() {
           ) : (
             <Button
               onClick={() => clockInMutation.mutate()}
-              disabled={clockInMutation.isPending}
+              disabled={clockInMutation.isPending || settingsLoading}
               className="w-full h-12 gap-2 rounded-xl bg-success hover:bg-success/90 text-success-foreground"
             >
               <Play className="h-5 w-5" /> Clock in {employeeName}
