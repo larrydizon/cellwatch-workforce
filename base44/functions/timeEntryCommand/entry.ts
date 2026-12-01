@@ -106,12 +106,8 @@ export default async function (req: Request): Promise<Response> {
       if (body.job_id) {
         job = await svc.entities.Job.get(body.job_id);
         if (!job || job.organization_id !== user.organization_id) return fail('Job not found', 404);
-        const assigned = (Array.isArray(job.assigned_workers) ? job.assigned_workers : [])
-          .map((email: any) => String(email).toLowerCase());
-        const openToAll = job.open_to_all === true;
-        if (!isManager && !openToAll && !assigned.includes(user.email.toLowerCase())) {
-          return fail('You are not assigned to this job', 403);
-        }
+        // Company employees can choose any company job for clock-in.
+        // Assignment is informational; the organization check above still applies.
       }
 
       // A lapsed workspace cannot start new shifts. Clocking out stays available
