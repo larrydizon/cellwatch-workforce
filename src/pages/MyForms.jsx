@@ -11,6 +11,7 @@ import moment from 'moment';
 import { toast } from 'sonner';
 import CompleteFormModal from '@/components/forms/CompleteFormModal';
 import ManageTrainingModal from '@/components/forms/ManageTrainingModal';
+import { safeHttpUrl } from '@/lib/safeUrl';
 
 const typeLabels = {
   prestart: 'Pre-Start', health_safety: 'Health & Safety', incident: 'Incident',
@@ -198,6 +199,7 @@ export default function MyForms() {
             visibleTrainings.map(t => {
               const isExpired = t.expiry_date && moment(t.expiry_date).isBefore(moment(), 'day');
               const expiringSoon = t.expiry_date && !isExpired && moment(t.expiry_date).isBefore(moment().add(30, 'days'), 'day');
+              const fileLink = safeHttpUrl(t.file_url);
               return (
                 <div key={t.id} className="bg-card rounded-xl border border-border p-5">
                   <div className="flex items-start justify-between gap-2">
@@ -220,7 +222,7 @@ export default function MyForms() {
                       {isAdmin && (
                         <Button size="sm" variant="ghost" onClick={() => { setEditingTraining(t); setTrainingModalOpen(true); }}>Edit</Button>
                       )}
-                      {t.file_url && <a href={t.file_url} target="_blank" rel="noreferrer"><Button size="sm" variant="outline">View</Button></a>}
+                      {fileLink && <a href={fileLink} target="_blank" rel="noreferrer"><Button size="sm" variant="outline">View</Button></a>}
                     </div>
                   </div>
                 </div>

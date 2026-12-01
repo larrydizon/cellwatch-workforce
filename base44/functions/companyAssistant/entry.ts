@@ -1,4 +1,5 @@
 import { requireMembership } from '../../shared/membership.ts';
+import { fetchPublicPage } from '../../shared/safeFetch.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 
 // Company-scoped AI assistant for admins.
@@ -7,6 +8,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 
 const ADMIN_ROLES = new Set(['admin', 'operations_manager']);
 const MAX_CONTENT = 20000;
+const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
 const MAX_ANSWER_SOURCES = 4;
 const SOURCE_CHARS = 4000;
 
@@ -62,13 +64,19 @@ function describe(value: any): string {
   return value === null || value === undefined || value === '' ? 'not recorded' : String(value);
 }
 
+function decodeBase64File(value: string): Uint8Array {
+  const clean = String(value || '').replace(/^data:[^;]*;base64,/, '').replace(/\s+/g, '');
+  if (!clean) return new Uint8Array();
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+// The page is fetched through the guarded helper, which refuses loopback,
+// private, link-local and cloud-metadata hosts and re-checks every redirect.
 async function readWebsite(url: string) {
-  const target = new URL(url);
-  if (!['http:', 'https:'].includes(target.protocol)) throw new Error('Only http and https links can be added');
-  const response = await fetch(target.toString(), {
-    headers: { 'User-Agent': 'CellwatchAssistant/1.0 (+company knowledge import)' },
-    redirect: 'follow',
-  });
+  const response = await fetchPublicPage(url);
   if (!response.ok) throw new Error(`The site returned ${response.status}`);
   const html = await response.text();
   const text = stripHtml(html);
@@ -99,8 +107,10 @@ export default async function (req: Request): Promise<Response> {
       let content = '';
       let error = '';
       const url = sourceType === 'website' ? String(body.url || '').trim() : '';
-      const fileUri = sourceType === 'document' ? String(body.file_uri || '').trim() : '';
+      let fileUri = '';
       const fileName = String(body.file_name || '').trim().slice(0, 160);
+      const mimeType = String(body.mime_type || '').trim().slice(0, 120);
+      const fileBase64 = sourceType === 'document' ? String(body.file_base64 || '') : '';
 
       if (sourceType === 'website') {
         if (!url) return Response.json({ error: 'Paste the website address to add' }, { status: 400 });
@@ -110,8 +120,21 @@ export default async function (req: Request): Promise<Response> {
           error = failure?.message || 'That website could not be read';
         }
       } else {
-        if (!fileUri) return Response.json({ error: 'Upload a document first' }, { status: 400 });
+        if (!fileBase64) return Response.json({ error: 'Upload a document first' }, { status: 400 });
         try {
+          // The document is stored by the server from the uploaded bytes, so the
+          // storage address that gets signed is always one this request created.
+          // A caller can no longer point the signer at another workspace's file.
+          const bytes = decodeBase64File(fileBase64);
+          if (!bytes.length) return Response.json({ error: 'That document was empty' }, { status: 400 });
+          if (bytes.length > MAX_UPLOAD_BYTES) {
+            return Response.json({ error: 'Documents up to 6 MB can be added' }, { status: 400 });
+          }
+          const upload: any = await svc.integrations.Core.UploadPrivateFile({
+            file: new File([bytes], fileName || 'document', { type: mimeType || 'application/octet-stream' }),
+          });
+          fileUri = String(upload?.file_uri || '');
+          if (!fileUri) throw new Error('That document could not be uploaded');
           const signed: any = await svc.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri, expires_in: 900 });
           const extracted: any = await svc.integrations.Core.InvokeLLM({
             prompt: 'Return the complete plain-text content of this document, with no commentary, headings added or summarising. If it is not readable text, return an empty string.',

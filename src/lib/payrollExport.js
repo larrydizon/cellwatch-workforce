@@ -1,9 +1,5 @@
 import moment from 'moment';
-
-const escapeCsv = (value) => {
-  const s = String(value ?? '');
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
+import { escapeCsv } from '@/lib/csv';
 
 export function buildPayrollRows(entries = []) {
   const byEmployee = {};

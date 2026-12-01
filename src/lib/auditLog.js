@@ -1,6 +1,7 @@
 // Append-only audit trail for the organization. Writing is best-effort: an
 // audit failure must never block the action the user actually asked for.
 import { base44 } from '@/api/base44Client';
+import { escapeCsv } from '@/lib/csv';
 
 export const AUDIT_CATEGORIES = [
   { value: 'all', label: 'All' },
@@ -36,11 +37,11 @@ export function auditToCsv(entries) {
     e.created_date || '',
     e.category || '',
     e.action || '',
-    (e.detail || '').replace(/"/g, '""'),
+    e.detail || '',
     e.target || '',
     e.actor_email || 'system',
   ]);
   return [header, ...rows]
-    .map((row) => row.map((cell) => `"${cell}"`).join(','))
+    .map((row) => row.map(escapeCsv).join(','))
     .join('\n');
 }

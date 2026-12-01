@@ -178,6 +178,16 @@ export default async function (req: Request): Promise<Response> {
 
     if (!isManager) return fail('Manager access required', 403);
 
+    // Nobody reviews their own timesheet: approving or adjusting it would leave
+    // the same person as both the beneficiary and the approver. The workspace
+    // owner is the one exception, so a single-owner workspace can still close
+    // its own shifts.
+    if (entry.employee_email?.toLowerCase() === user.email.toLowerCase()) {
+      const organization: any = await svc.entities.Organization.get(user.organization_id).catch(() => null);
+      const isOwner = String(organization?.owner_email || '').toLowerCase() === user.email.toLowerCase();
+      if (!isOwner) return fail('You cannot approve or adjust your own timesheet', 403);
+    }
+
     if (action === 'approve' || action === 'reject') {
       if (!['pending_approval', 'rejected', 'adjustment_requested'].includes(entry.status)) {
         return fail('Entry is not awaiting review', 409);

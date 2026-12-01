@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ClipboardList, CheckCircle2, Award, Calendar } from 'lucide-react';
 import moment from 'moment';
+import { safeHttpUrl } from '@/lib/safeUrl';
 
 const typeLabels = {
   prestart: 'Pre-Start', health_safety: 'Health & Safety', incident: 'Incident',
@@ -138,6 +139,7 @@ export default function EmployeeFormsModal({ employee, open, onOpenChange }) {
             ) : (
               trainings.map(t => {
                 const isExpired = t.expiry_date && moment(t.expiry_date).isBefore(moment(), 'day');
+                const fileLink = safeHttpUrl(t.file_url);
                 return (
                   <div key={t.id} className="border border-border rounded-lg p-3">
                     <div className="flex items-start justify-between gap-2">
@@ -156,7 +158,7 @@ export default function EmployeeFormsModal({ employee, open, onOpenChange }) {
                           )}
                         </div>
                       </div>
-                      {t.file_url && <a href={t.file_url} target="_blank" rel="noreferrer"><Button size="sm" variant="outline">View</Button></a>}
+                      {fileLink && <a href={fileLink} target="_blank" rel="noreferrer"><Button size="sm" variant="outline">View</Button></a>}
                     </div>
                   </div>
                 );

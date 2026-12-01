@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { listDirectoryMembers } from '@/lib/employeeDirectory';
+import { safeHttpUrl } from '@/lib/safeUrl';
 
 export default function ManageTrainingModal({ open, onOpenChange, user, editingTraining }) {
   const queryClient = useQueryClient();
@@ -153,9 +154,9 @@ export default function ManageTrainingModal({ open, onOpenChange, user, editingT
 
           <div className="space-y-1.5">
             <Label>Document (optional)</Label>
-            {fileUrl ? (
+            {safeHttpUrl(fileUrl) ? (
               <div className="flex items-center gap-2">
-                <a href={fileUrl} target="_blank" rel="noreferrer" className="text-sm text-primary underline">View uploaded file</a>
+                <a href={safeHttpUrl(fileUrl)} target="_blank" rel="noreferrer" className="text-sm text-primary underline">View uploaded file</a>
                 <Button size="sm" variant="ghost" onClick={() => setFileUrl('')}>Remove</Button>
               </div>
             ) : (

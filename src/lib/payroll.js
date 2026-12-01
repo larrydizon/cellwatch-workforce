@@ -1,9 +1,6 @@
-export const DEFAULT_OT_MULTIPLIER = 1.5;
+import { escapeCsv } from '@/lib/csv';
 
-const escapeCsv = (value) => {
-  const s = String(value ?? '');
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
+export const DEFAULT_OT_MULTIPLIER = 1.5;
 
 /**
  * Groups approved time entries per employee and calculates gross pay

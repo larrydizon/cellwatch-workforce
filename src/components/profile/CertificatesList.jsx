@@ -7,6 +7,7 @@ import { Award, Plus, Pencil } from 'lucide-react';
 import moment from 'moment';
 import ManageTrainingModal from '@/components/forms/ManageTrainingModal';
 import ProfileSection from './ProfileSection';
+import { safeHttpUrl } from '@/lib/safeUrl';
 
 const typeLabels = {
   certificate: 'Certificate',
@@ -53,8 +54,8 @@ export default function CertificatesList({ user }) {
                   )}
                 </div>
               </div>
-              {t.file_url && (
-                <a href={t.file_url} target="_blank" rel="noreferrer">
+              {safeHttpUrl(t.file_url) && (
+                <a href={safeHttpUrl(t.file_url)} target="_blank" rel="noreferrer">
                   <Button size="sm" variant="ghost">View</Button>
                 </a>
               )}

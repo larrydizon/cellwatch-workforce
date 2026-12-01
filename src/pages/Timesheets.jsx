@@ -10,6 +10,7 @@ import { Check, X, Download, FileText, DollarSign, Pencil } from 'lucide-react';
 import moment from 'moment';
 import { toast } from 'sonner';
 import { exportPayrollCSV } from '@/lib/payrollExport';
+import { escapeCsv } from '@/lib/csv';
 import AdjustTimeEntryModal from '@/components/timesheets/AdjustTimeEntryModal';
 import { runTimeEntryCommand } from '@/lib/timeEntries';
 
@@ -74,7 +75,7 @@ export default function Timesheets() {
       e.status,
       e.is_overtime ? 'Yes' : 'No',
     ]);
-    const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
+    const csv = [headers, ...rows].map(r => r.map(escapeCsv).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

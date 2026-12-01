@@ -42,17 +42,26 @@ export default function KnowledgeSourcesPanel({ user }) {
     setBusy(null);
   };
 
+  const readFileAsBase64 = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+    reader.onerror = () => reject(new Error('Could not read that file'));
+    reader.readAsDataURL(file);
+  });
+
   const uploadDocument = async (file) => {
     if (!file) return;
+    if (file.size > 6 * 1024 * 1024) { toast.error('Documents up to 6 MB can be added'); return; }
     setBusy('document');
     try {
-      const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+      const file_base64 = await readFileAsBase64(file);
       await base44.functions.invoke('companyAssistant', {
         action: 'add_source',
         source_type: 'document',
         title: file.name,
-        file_uri,
         file_name: file.name,
+        mime_type: file.type || 'application/octet-stream',
+        file_base64,
       });
       toast.success('Document added to company knowledge');
       refresh();
