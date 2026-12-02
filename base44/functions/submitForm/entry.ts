@@ -51,7 +51,7 @@ export default async function (req: Request): Promise<Response> {
         form_template_id: form.id, ...(job ? {job_id: job.id} : {}),
       }, '-submitted_at');
       const yesterday = previousDay(new Date(), organization.timezone || 'Pacific/Auckland');
-      const source = previous.find((r: any) => compatible(r) && (form.form_type !== 'prestart' ||
+      const source = previous.find((r: any) => (job ? r.job_id === job.id : !r.job_id) && compatible(r) && (form.form_type !== 'prestart' ||
         (!!job && r.job_id === job.id && workDay(r.submitted_at, organization.timezone || 'Pacific/Auckland') === yesterday)));
       return Response.json({saved: source ? {id: source.id, submitted_at: source.submitted_at,
         answers: (source.answers || []).filter((a: any) => !(form.questions || []).some((q: any) => q.id === a.question_id && ['signature','date'].includes(q.type)))} : null});
@@ -105,6 +105,15 @@ export default async function (req: Request): Promise<Response> {
       email: user.email.toLowerCase(),
     }, { limit: 1 }));
     const employeeName = employeeRecords[0]?.full_name || user.full_name || user.email;
+    const activeEntries = job ? await readAll(svc.entities.TimeEntry, {organization_id: organization.id, employee_email: user.email.toLowerCase(), job_id: job.id, status: 'active'}) : [];
+    const shift = activeEntries[0];
+    const workDetails = {
+      company: organization.name || '', timezone: organization.timezone || 'Pacific/Auckland',
+      project: job?.title || '', job_id: job?.id || '', client: job?.client_name || '',
+      site_address: job?.site_address || job?.arrival_address || '', scope: job?.scope_of_work || '',
+      job_type: job?.job_type || '', time_entry_id: shift?.id || '', clock_in: shift?.clock_in || '',
+      clock_out: shift?.clock_out || '', employee_position: employeeRecords[0]?.position || '',
+    };
     const submission = await svc.entities.FormSubmission.create({
       organization_id: user.organization_id,
       form_template_id: form.id,
@@ -113,6 +122,8 @@ export default async function (req: Request): Promise<Response> {
       employee_name: employeeName,
       answers,
       question_snapshot: questions,
+      work_details: workDetails,
+      form_type: form.form_type,
       ...(reused ? {reused_from_submission_id: reused.id, no_new_hazards: body.no_new_hazards === true} : {}),
       submitted_at: new Date().toISOString(),
       ...(job ? { job_id: job.id, job_title: job.title } : {}),

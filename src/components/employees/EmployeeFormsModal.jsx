@@ -1,3 +1,4 @@
+import FormExportButtons from '@/components/forms/FormExportButtons';
 import { readAll } from '@/lib/readAll';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -126,6 +127,7 @@ export default function EmployeeFormsModal({ employee, open, onOpenChange }) {
                     <p className="text-[11px] text-muted-foreground">{moment(s.submitted_at || s.created_date).format('D MMM YYYY, h:mm A')}</p>
                   </div>
                   <Badge variant="outline" className="text-[10px]">{typeLabels[s.form_type] || 'Form'}</Badge>
+                  <FormExportButtons submission={s} />
                 </div>
               ))
             )}

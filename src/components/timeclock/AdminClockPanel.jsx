@@ -24,7 +24,7 @@ function currentLocation() {
 
 export default function AdminClockPanel() {
   const queryClient = useQueryClient();
-  const { user } = useOutletContext();
+  const { user } = /** @type {{user: any}} */ (useOutletContext());
   const [jobPickerOpen, setJobPickerOpen] = useState(false);
   const [employeeEmail, setEmployeeEmail] = useState('');
   const [jobId, setJobId] = useState('');

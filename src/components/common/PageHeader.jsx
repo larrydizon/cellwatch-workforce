@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 // Screens the app opens straight into — no back affordance there.
 const ROOT_PATHS = ['/', '/dashboard', '/admin-overview', '/login', '/register'];
 
-export default function PageHeader({ title, subtitle, action, className }) {
+export default function PageHeader({ title, subtitle, action = undefined, className = "" }) {
   const navigate = useNavigate();
   const location = useLocation();
   const showBack = !['/', '/dashboard', '/admin-overview'].includes(location.pathname);

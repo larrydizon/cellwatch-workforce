@@ -1,3 +1,4 @@
+import FormExportButtons from '@/components/forms/FormExportButtons';
 import { readAll } from '@/lib/readAll';
 import PageHeader from '@/components/common/PageHeader';
 import React, { useState } from 'react';
@@ -179,6 +180,7 @@ export default function MyForms() {
                     </p>
                   </div>
                   <Badge variant="outline" className="text-xs">{typeLabels[s.form_type] || 'Form'}</Badge>
+                  <FormExportButtons submission={s} />
                 </div>
               </div>
             ))

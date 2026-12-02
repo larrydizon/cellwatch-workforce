@@ -1,3 +1,4 @@
+import FormExportButtons from '@/components/forms/FormExportButtons';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -39,6 +40,7 @@ export default function FormSubmissionsModal({ form, open, onOpenChange }) {
                     {moment(sub.submitted_at || sub.created_date).format('D MMM YYYY, h:mm A')}
                   </span>
                 </div>
+                <FormExportButtons submission={sub} />
                 <div className="space-y-2">
                   {(sub.answers || []).map((ans, i) => (
                     <div key={i} className="flex gap-3 text-sm">

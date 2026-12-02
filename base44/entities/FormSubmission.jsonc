@@ -46,6 +46,13 @@
       "items": {
         "type": "object"
       }
+    },
+    "work_details": {
+      "type": "object",
+      "description": "Work and company details captured at submission time for printing and PDF records"
+    },
+    "form_type": {
+      "type": "string"
     }
   },
   "required": [
