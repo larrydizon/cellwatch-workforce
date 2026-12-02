@@ -54,7 +54,7 @@ function fixture(actor='boss', extra={}) {
   const response=await handler(new Request('https://test.invalid',{method:'POST',body:JSON.stringify(body)}));
   return {status:response.status,body:await response.json()};
  }
- return {data,calls,svc,load,invoke};
+ return {data,calls,svc,client,load,invoke};
 }
 
 test('ignores supplied account IDs and repairs poisoned links without modifying another tenant',async()=>{
@@ -221,3 +221,41 @@ test('sensitive writes require an editor and workers can read their assigned for
  for(const key of ['organization_id','user_level','custom_fields','hourly_rate','overtime_multiplier','ird_number','contract_type','employment_type'])assert.deepEqual(schema('User').properties[key].rls.update,gate);
 });
 
+
+
+test('invitation uses runtime users API once and reports accepted sending', async () => {
+ const f=fixture();const sent=[];
+ f.client.users={inviteUser:async(email,role)=>sent.push({email,role})};
+ const r=await f.invoke('employeeCommand',{action:'invite',email:'new@a.test',full_name:'New Employee',role:'user'});
+ assert.equal(r.status,200);assert.equal(r.body.sent,true);
+ assert.deepEqual(sent,[{email:'new@a.test',role:'user'}]);
+ assert.equal(f.data.Employee.filter(e=>e.email==='new@a.test').length,1);
+ assert.ok(f.data.Organization[0].pending_invites.some(i=>i.email==='new@a.test'));
+});
+
+test('invitation rejection is explicit and retry reuses the employee record', async () => {
+ const f=fixture();let attempts=0;
+ f.client.users={inviteUser:async()=>{attempts++;throw {data:{detail:'Email sending is unavailable'}}}};
+ const body={action:'invite',email:'new@a.test',role:'user'};
+ for(let i=0;i<2;i++){
+  const r=await f.invoke('employeeCommand',body);
+  assert.equal(r.body.sent,false);assert.equal(r.body.directory_saved,true);
+  assert.equal(r.body.error,'Email sending is unavailable');
+ }
+ assert.equal(attempts,2);assert.equal(f.data.Employee.filter(e=>e.email==='new@a.test').length,1);
+});
+
+test('invalid email and exhausted seats never call invitation service', async () => {
+ const f=fixture();let sends=0;f.client.users={inviteUser:async()=>{sends++}};
+ assert.equal((await f.invoke('employeeCommand',{action:'invite',email:'bad'})).status,400);
+ f.data.Organization[0].seat_limit=1;
+ assert.equal((await f.invoke('employeeCommand',{action:'invite',email:'new@a.test'})).status,409);
+ assert.equal(sends,0);
+});
+
+test('audit failure after accepted invitation does not misreport delivery failure', async () => {
+ const f=fixture();f.client.users={inviteUser:async()=>{}};
+ f.data.AuditLog={push:()=>{throw Error('Audit unavailable')}};
+ const r=await f.invoke('employeeCommand',{action:'invite',email:'new@a.test'});
+ assert.equal(r.body.sent,true);
+});
