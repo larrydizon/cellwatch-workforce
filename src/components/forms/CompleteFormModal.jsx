@@ -1,3 +1,5 @@
+import SavedAnswers from './SavedAnswers';
+import { readApiError } from '@/lib/apiError';
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { submitFormResponse } from '@/lib/forms';
@@ -11,10 +13,12 @@ import QuestionField from './QuestionField';
 export default function CompleteFormModal({ form, assignment, open, onOpenChange, onCompleted = undefined }) {
   const queryClient = useQueryClient();
   const [answers, setAnswers] = useState({});
+  const [reuse, setReuse] = useState(null);
   const questions = form?.questions || [];
 
   const submitMutation = useMutation({
     mutationFn: submitFormResponse,
+    onError: error => toast.error(readApiError(error)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['form-submissions'] });
       queryClient.invalidateQueries({ queryKey: ['my-submissions'] });
@@ -39,6 +43,8 @@ export default function CompleteFormModal({ form, assignment, open, onOpenChange
       form_template_id: form.id,
       assignment_id: assignment?.id,
       answers: answerList,
+      reused_from_submission_id: reuse?.id,
+      no_new_hazards: reuse?.confirmed === true,
     });
   };
 
@@ -64,6 +70,10 @@ export default function CompleteFormModal({ form, assignment, open, onOpenChange
           </p>
         )}
 
+        {form.form_type !== 'prestart' && <SavedAnswers key={form.id} form={form} jobId={undefined}
+          onUse={(saved, confirmed) => {setAnswers(Object.fromEntries(saved.answers.map(a => [a.question_id,a.answer])));setReuse({id:saved.id,confirmed});}}
+          onClear={() => {setAnswers({});setReuse(null);}} />}
+        {submitMutation.isError && <p role="alert" className="text-destructive">{readApiError(submitMutation.error)}</p>}
         <div className="space-y-6 py-2">
           {questions.map((q, i) => (
             <div key={q.id} className="space-y-2">

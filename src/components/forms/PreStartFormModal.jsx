@@ -1,3 +1,5 @@
+import SavedAnswers from './SavedAnswers';
+import { readApiError } from '@/lib/apiError';
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { submitFormResponse } from '@/lib/forms';
@@ -20,28 +22,34 @@ export default function PreStartFormModal({
 }) {
   const queryClient = useQueryClient();
   const [formIndex, setFormIndex] = useState(0);
+  const [formQueue] = useState(() => [...forms]);
+  const [reuse, setReuse] = useState(null);
   const [answers, setAnswers] = useState({});
   const [completedForms, setCompletedForms] = useState([]);
 
-  const currentForm = forms[formIndex];
+  const currentForm = formQueue[formIndex];
   const questions = currentForm?.questions || [];
 
   const submitMutation = useMutation({
     mutationFn: submitFormResponse,
+    onError: error => toast.error(readApiError(error)),
     onSuccess: () => {
       const nextCompleted = [...completedForms, currentForm.id];
       setCompletedForms(nextCompleted);
       queryClient.invalidateQueries({ queryKey: ['form-submissions'] });
       queryClient.invalidateQueries({ queryKey: ['clockin-assignments'] });
+      queryClient.invalidateQueries({ queryKey: ['prestart-status'] });
+      queryClient.invalidateQueries({ queryKey: ['active-time-entry'] });
       queryClient.invalidateQueries({ queryKey: ['my-assignments'] });
 
-      if (nextCompleted.length === forms.length) {
+      if (nextCompleted.length === formQueue.length) {
         toast.success(doneMessage);
         onOpenChange(false);
         onAllCompleted();
       } else {
         setFormIndex(i => i + 1);
         setAnswers({});
+        setReuse(null);
         toast.success(`"${currentForm.title}" submitted`);
       }
     },
@@ -72,6 +80,8 @@ export default function PreStartFormModal({
       form_template_id: currentForm.id,
       assignment_id: assignment?.id,
       answers: answerList,
+      reused_from_submission_id: reuse?.id,
+      no_new_hazards: reuse?.confirmed === true,
       job_id: jobId || undefined,
     });
   };
@@ -85,7 +95,7 @@ export default function PreStartFormModal({
           <div className="flex items-center gap-2 mb-1">
             <ClipboardCheck className="h-5 w-5 text-primary" />
             <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
-              {eyebrow} · {formIndex + 1} of {forms.length}
+              {eyebrow} · {formIndex + 1} of {formQueue.length}
             </span>
           </div>
           <DialogTitle>{currentForm.title}</DialogTitle>
@@ -94,10 +104,14 @@ export default function PreStartFormModal({
           )}
         </DialogHeader>
 
+        <SavedAnswers key={currentForm.id} form={currentForm} jobId={jobId}
+          onUse={(saved, confirmed) => {setAnswers(Object.fromEntries(saved.answers.map(a => [a.question_id, a.answer]))); setReuse({id: saved.id, confirmed});}}
+          onClear={() => {setAnswers({}); setReuse(null);}} />
+        {submitMutation.isError && <p role="alert" className="text-sm text-destructive">{readApiError(submitMutation.error)}</p>}
         {/* Progress bar */}
-        {forms.length > 1 && (
+        {formQueue.length > 1 && (
           <div className="flex gap-1.5">
-            {forms.map((f, i) => (
+            {formQueue.map((f, i) => (
               <div key={f.id} className={`h-1.5 flex-1 rounded-full ${i < completedForms.length ? 'bg-success' : i === formIndex ? 'bg-primary' : 'bg-muted'}`} />
             ))}
           </div>
@@ -124,7 +138,7 @@ export default function PreStartFormModal({
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={submitMutation.isPending} className="flex-1 gap-2">
-            {submitMutation.isPending ? 'Submitting...' : formIndex < forms.length - 1 ? (
+            {submitMutation.isPending ? 'Submitting...' : formIndex < formQueue.length - 1 ? (
               <><span>Next Form</span><ChevronRight className="h-4 w-4" /></>
             ) : (
               <><ClipboardCheck className="h-4 w-4" /><span>{submitLabel}</span></>

@@ -1,3 +1,5 @@
+import { prestartRequirements, workDay, previousDay } from '../../shared/prestart.ts';
+import { readAll } from '../../shared/pagination.ts';
 import { requireMembership } from '../../shared/membership.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 
@@ -28,6 +30,41 @@ export default async function (req: Request): Promise<Response> {
     const form: any = await svc.entities.FormTemplate.get(body.form_template_id);
     if (!form || form.organization_id !== user.organization_id || form.is_active === false) {
       return fail('Form not found', 404);
+    }
+
+    const organization = await svc.entities.Organization.get(user.organization_id);
+    let job: any = null;
+    if (body.job_id) {
+      job = await svc.entities.Job.get(body.job_id);
+      if (!job || job.organization_id !== user.organization_id) return fail('Job not found', 404);
+    }
+
+    const compatible = (source: any) => {
+      if (source.question_snapshot) return JSON.stringify(source.question_snapshot) === JSON.stringify(form.questions || []);
+      const stored = source.answers || [];
+      return stored.length === (form.questions || []).length && (form.questions || []).every((q: any) =>
+        stored.some((a: any) => a.question_id === q.id && a.question_label === q.label));
+    };
+    if (body.action === 'saved_answers') {
+      const previous = await readAll(svc.entities.FormSubmission, {
+        organization_id: user.organization_id, employee_email: user.email.toLowerCase(),
+        form_template_id: form.id, ...(job ? {job_id: job.id} : {}),
+      }, '-submitted_at');
+      const yesterday = previousDay(new Date(), organization.timezone || 'Pacific/Auckland');
+      const source = previous.find((r: any) => compatible(r) && (form.form_type !== 'prestart' ||
+        (!!job && r.job_id === job.id && workDay(r.submitted_at, organization.timezone || 'Pacific/Auckland') === yesterday)));
+      return Response.json({saved: source ? {id: source.id, submitted_at: source.submitted_at,
+        answers: (source.answers || []).filter((a: any) => !(form.questions || []).some((q: any) => q.id === a.question_id && ['signature','date'].includes(q.type)))} : null});
+    }
+    let reused: any = null;
+    if (body.reused_from_submission_id) {
+      reused = await svc.entities.FormSubmission.get(body.reused_from_submission_id);
+      if (!reused || reused.organization_id !== user.organization_id || reused.employee_email?.toLowerCase() !== user.email.toLowerCase() ||
+        reused.form_template_id !== form.id || (reused.job_id || '') !== (job?.id || '') || !compatible(reused)) return fail('Saved answers do not match this employee, job and current form', 403);
+      if (form.form_type === 'prestart' && (body.no_new_hazards !== true ||
+        workDay(reused.submitted_at, organization.timezone || 'Pacific/Auckland') !== previousDay(new Date(), organization.timezone || 'Pacific/Auckland'))) {
+        return fail('Confirm there are no new hazards to reuse yesterday’s pre-start answers');
+      }
     }
 
     const suppliedAnswers = Array.isArray(body.answers) ? body.answers : [];
@@ -63,17 +100,6 @@ export default async function (req: Request): Promise<Response> {
       }
     }
 
-    let job: any = null;
-    if (body.job_id) {
-      job = await svc.entities.Job.get(body.job_id);
-      if (!job || job.organization_id !== user.organization_id) return fail('Job not found', 404);
-      const assignedWorkers = Array.isArray(job.assigned_workers) ? job.assigned_workers : [];
-      const openToAll = job.open_to_all === true;
-      if (!openToAll && !assignedWorkers.map((email: any) => String(email).toLowerCase()).includes(user.email.toLowerCase())) {
-        return fail('You are not assigned to this job', 403);
-      }
-    }
-
     const employeeRecords = listItems(await svc.entities.Employee.filter({
       organization_id: user.organization_id,
       email: user.email.toLowerCase(),
@@ -86,6 +112,8 @@ export default async function (req: Request): Promise<Response> {
       employee_email: user.email.toLowerCase(),
       employee_name: employeeName,
       answers,
+      question_snapshot: questions,
+      ...(reused ? {reused_from_submission_id: reused.id, no_new_hazards: body.no_new_hazards === true} : {}),
       submitted_at: new Date().toISOString(),
       ...(job ? { job_id: job.id, job_title: job.title } : {}),
     });
@@ -98,6 +126,13 @@ export default async function (req: Request): Promise<Response> {
       });
     }
 
+    if (job && form.form_type === 'prestart') {
+      const remaining = await prestartRequirements(svc, organization, user.email.toLowerCase(), job);
+      if (!remaining.before.some((f: any) => f.form_type === 'prestart')) {
+        const active = await readAll(svc.entities.TimeEntry, {organization_id: organization.id, employee_email: user.email.toLowerCase(), job_id: job.id, status: 'active'});
+        for (const entry of active) await svc.entities.TimeEntry.update(entry.id, {prestart_pending: false});
+      }
+    }
     return Response.json({ submission });
   } catch (error: any) {
     return fail(error?.message || 'Request failed', error.status || 500);
