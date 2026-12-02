@@ -160,6 +160,8 @@ test('clock-in requires a job for workers, owners and manager-assisted shifts',a
 test('clock-in accepts unassigned company jobs, requires selection and rejects other companies',async()=>{
  for(const action of ['clock_in','admin_clock_in']){
   const f=fixture(action==='clock_in'?'worker':'boss',{Job:[{id:'job',organization_id:'a',title:'Install cabling',assigned_workers:['someone-else@a.test'],open_to_all:false}]});
+  f.data.FormTemplate=[{id:'pre',organization_id:'a',form_type:'prestart',is_active:true,questions:[]}];
+  f.data.FormSubmission=[{id:'pre-done',organization_id:'a',form_template_id:'pre',employee_email:'worker@a.test',job_id:'job',submitted_at:new Date().toISOString(),safe_to_start:true}];
   const result=await f.invoke('timeEntryCommand',{action,employee_email:'worker@a.test',job_id:'job'});
   assert.equal(result.status,200);
   assert.equal(result.body.entry.job_id,'job');
@@ -287,3 +289,73 @@ test('new employee invitation works when User cursor API is unavailable', async 
  assert.equal(r.body.entry.email,'brand-new@a.test');
  assert.equal(r.body.entry.invite_status,'sent');
 });
+
+function prestartFixture(actor='worker') {
+ const f=fixture(actor,{Job:[{id:'job',organization_id:'a',title:'Fibre installation',site_address:'1 Test Road',assigned_workers:['worker@a.test'],arrival_prompt_enabled:true,arrival_lat:-36.85,arrival_lng:174.76,arrival_radius_m:150}],FormTemplate:[{id:'pre',organization_id:'a',title:'Daily pre-start',form_type:'prestart',is_active:true,questions:[]}]});
+ return f;
+}
+function readyAnswers(f, overrides={}) {
+ const form=f.load('base44/shared/nzSafety.ts').nzSafetyForm(f.data.FormTemplate[0]);
+ return form.questions.map(q=>({question_id:q.id,question_label:q.label,answer:overrides[q.id] ?? (q.id==='nz_ready'?'Yes - ready to start safely':q.id==='nz_fitness'?'Yes, safe for the planned tasks':q.type==='signature'?'Worker signed today':'Reviewed for this job today')}));
+}
+test('manual and manager clock-in require today safe pre-start for selected job', async()=>{
+ for(const actor of ['worker','boss']){
+ const f=prestartFixture(actor);const action=actor==='worker'?'clock_in':'admin_clock_in';
+ assert.equal((await f.invoke('timeEntryCommand',{action,job_id:'job',employee_email:'worker@a.test'})).status,409);
+ f.data.FormSubmission=[{id:'done',organization_id:'a',employee_email:'worker@a.test',form_template_id:'pre',job_id:'job',submitted_at:new Date().toISOString(),safe_to_start:true}];
+ assert.equal((await f.invoke('timeEntryCommand',{action,job_id:'job',employee_email:'worker@a.test'})).status,200);
+ }
+});
+test('arrival clocks in first only with fresh accurate in-radius assigned location', async()=>{
+ const body={action:'clock_in',job_id:'job',clock_in_source:'arrival',clock_in_lat:-36.85,clock_in_lng:174.76,location_accuracy:5,location_captured_at:Date.now()};
+ const f=prestartFixture();const result=await f.invoke('timeEntryCommand',body);
+ assert.equal(result.status,200);assert.equal(result.body.entry.prestart_pending,true);
+ const status=await f.invoke('timeEntryCommand',{action:'prestart_status',job_id:'job'});
+ assert.equal(status.body.before[0].id,'pre');
+ for(const changes of [{clock_in_lat:0},{location_captured_at:Date.now()-60000},{location_accuracy:500}]){
+  assert.equal((await prestartFixture().invoke('timeEntryCommand',{...body,...changes})).status,409);
+ }
+ const disabled=prestartFixture();disabled.data.Job[0].arrival_prompt_enabled=false;
+ assert.equal((await disabled.invoke('timeEntryCommand',body)).status,409);
+});
+test('fresh submitted pre-start clears arrival reminder and records job details', async()=>{
+ const f=prestartFixture();f.data.TimeEntry=[{id:'shift',organization_id:'a',employee_email:'worker@a.test',job_id:'job',status:'active',clock_in:new Date().toISOString(),prestart_pending:true}];
+ const result=await f.invoke('submitForm',{form_template_id:'pre',job_id:'job',answers:readyAnswers(f)});
+ assert.equal(result.status,200);assert.equal(result.body.submission.safe_to_start,true);
+ assert.equal(result.body.submission.work_details.site_address,'1 Test Road');
+ assert.equal(result.body.submission.work_details.time_entry_id,'shift');
+ assert.equal(f.data.TimeEntry[0].prestart_pending,false);
+});
+test('unsafe pre-start is saved but cannot satisfy the clock-in requirement', async()=>{
+ const f=prestartFixture();
+ const result=await f.invoke('submitForm',{form_template_id:'pre',job_id:'job',answers:readyAnswers(f,{nz_ready:'No - stop and contact the supervisor'})});
+ assert.equal(result.status,200);assert.equal(result.body.submission.safe_to_start,false);
+ assert.equal((await f.invoke('timeEntryCommand',{action:'clock_in',job_id:'job'})).status,409);
+});
+test('yesterday reuse requires no-new-hazards confirmation and fresh acknowledgement', async()=>{
+ const f=prestartFixture();const form=f.load('base44/shared/nzSafety.ts').nzSafetyForm(f.data.FormTemplate[0]);
+ const previousDate=new Date(Date.now()-86400000).toISOString();
+ f.data.FormSubmission=[{id:'yesterday',organization_id:'a',employee_email:'worker@a.test',form_template_id:'pre',job_id:'job',submitted_at:previousDate,answers:readyAnswers(f),question_snapshot:form.questions,safe_to_start:true}];
+ const saved=await f.invoke('submitForm',{action:'saved_answers',form_template_id:'pre',job_id:'job'});
+ assert.equal(saved.body.saved.id,'yesterday');
+ assert.ok(!saved.body.saved.answers.some(a=>['nz_acknowledgement','nz_ready','nz_fitness'].includes(a.question_id)));
+ const body={form_template_id:'pre',job_id:'job',answers:readyAnswers(f),reused_from_submission_id:'yesterday'};
+ assert.equal((await f.invoke('submitForm',body)).status,400);
+ const done=await f.invoke('submitForm',{...body,no_new_hazards:true});
+ assert.equal(done.status,200);assert.equal(done.body.submission.reused_from_submission_id,'yesterday');
+ assert.equal(f.data.FormSubmission.length,2);
+});
+test('saved answers cannot be reused from another employee, site or older date', async()=>{
+ for(const changes of [{employee_email:'other@a.test'},{job_id:'other-job'},{submitted_at:'2020-01-01T00:00:00Z'}]){
+ const f=prestartFixture();const form=f.load('base44/shared/nzSafety.ts').nzSafetyForm(f.data.FormTemplate[0]);
+ f.data.FormSubmission=[{id:'old',organization_id:'a',employee_email:'worker@a.test',form_template_id:'pre',job_id:'job',submitted_at:new Date(Date.now()-86400000).toISOString(),answers:readyAnswers(f),question_snapshot:form.questions,...changes}];
+ const r=await f.invoke('submitForm',{form_template_id:'pre',job_id:'job',answers:readyAnswers(f),reused_from_submission_id:'old',no_new_hazards:true});
+ assert.ok([400,403].includes(r.status));
+ }
+});
+test('New Zealand work dates handle midnight and daylight-saving calendar boundaries',()=>{
+ const f=fixture();const {workDay,previousDay}=f.load('base44/shared/prestart.ts');
+ assert.equal(workDay('2026-12-01T11:30:00Z','Pacific/Auckland'),'2026-12-02');
+ assert.equal(previousDay(new Date('2026-09-27T01:00:00Z'),'Pacific/Auckland'),'2026-09-26');
+});
+
