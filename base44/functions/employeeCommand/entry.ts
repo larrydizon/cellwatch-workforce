@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 import { writeAudit } from '../../shared/audit.ts';
 import { isWorkspaceReadOnly, seatLimitFor } from '../../shared/access.ts';
+import { readApiError } from '../../shared/apiError.ts';
 
 import { MANAGER_ROLES, normalizeEmail, requireMembership, resolveEmployeeAccount, mergeCustomFields, accessError } from '../../shared/membership.ts';
 // Consent is personal: an employee records it for themselves, never for someone else.
@@ -122,11 +123,11 @@ export default async function (req: Request): Promise<Response> {
         try {
           await svc.auth.inviteUser(inviteEmail, role);
         } catch (error: any) {
-          reason = error?.response?.data?.message || error?.response?.data?.error
-            || callerError?.response?.data?.message || callerError?.response?.data?.error
-            || error?.message || 'The invitation service rejected the request.';
+          reason = readApiError(callerError, '')
+            || readApiError(error, 'The invitation service rejected the request.');
         }
       }
+      if (reason) console.error('employee invite failed', { email: inviteEmail, reason });
       const sent = !reason;
 
       await writeAudit(base44, {

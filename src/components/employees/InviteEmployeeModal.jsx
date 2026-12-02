@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { Check } from 'lucide-react';
 import { POSITIONS } from '@/components/forms/IndustryTemplates';
 import { listDirectoryMembers, upsertDirectoryRecord } from '@/lib/employeeDirectory';
+import { readApiError } from '@/lib/apiError';
 
 const EMPTY = { full_name: '', email: '', user_level: '', phone: '', position: '', job_title: '' };
 
@@ -109,7 +110,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
       } catch (err) {
         inviteResult = {
           sent: false,
-          error: err?.response?.data?.error || err?.response?.data?.message || err?.message || 'The invitation service rejected the request.',
+          error: readApiError(err, 'The invitation service rejected the request.'),
         };
       }
 
@@ -128,8 +129,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
         toast.error(`Invitation email not sent to ${email}`);
       }
     } catch (err) {
-      const reason = err?.response?.data?.message || err?.message || 'Unknown error';
-      setResult({ type: 'error', message: `Could not add this employee: ${reason}` });
+      setResult({ type: 'error', message: `Could not add this employee: ${readApiError(err)}` });
       toast.error('Could not add this employee');
     }
     setSending(false);
