@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { toast } from 'sonner';
+import { Check } from 'lucide-react';
 import { POSITIONS } from '@/components/forms/IndustryTemplates';
 import { listDirectoryMembers, upsertDirectoryRecord } from '@/lib/employeeDirectory';
 import { logAudit } from '@/lib/auditLog';
@@ -46,6 +47,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
   }, [open, levels, form.user_level]);
 
   const set = (key, value) => setForm(f => ({ ...f, [key]: value }));
+  const inviteSent = result?.type === 'success';
 
   const handleInvite = async () => {
     const email = form.email.trim().toLowerCase();
@@ -140,8 +142,6 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
       } else {
         setResult({ type: 'success', message: `Invitation email sent to ${email}.` });
         toast.success(`Invitation sent to ${email}`);
-        setForm(EMPTY);
-        onOpenChange(false);
       }
     } catch (err) {
       const reason = err?.response?.data?.message || err?.message || 'Unknown error';
@@ -222,9 +222,19 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={handleInvite} disabled={sending || !form.email.trim()}>
-            {sending ? 'Sending...' : result?.type === 'error' ? 'Try Again' : 'Send Invite'}
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {inviteSent ? 'Done' : 'Cancel'}
+          </Button>
+          <Button
+            onClick={handleInvite}
+            disabled={sending || inviteSent || !form.email.trim()}
+            className={inviteSent ? 'bg-success text-success-foreground hover:bg-success disabled:opacity-100' : undefined}
+          >
+            {sending ? 'Sending...' : inviteSent ? (
+              <>
+                <Check className="h-4 w-4" /> Sent
+              </>
+            ) : result?.type === 'error' ? 'Try Again' : 'Send Invite'}
           </Button>
         </DialogFooter>
       </DialogContent>
