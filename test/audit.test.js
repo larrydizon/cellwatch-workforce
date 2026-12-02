@@ -228,6 +228,9 @@ test('invitation uses runtime users API once and reports accepted sending', asyn
  f.client.users={inviteUser:async(email,role)=>sent.push({email,role})};
  const r=await f.invoke('employeeCommand',{action:'invite',email:'new@a.test',full_name:'New Employee',role:'user'});
  assert.equal(r.status,200);assert.equal(r.body.sent,true);
+ assert.equal(r.body.entry.invite_status,'sent');
+ assert.ok(r.body.entry.invite_sent_at);
+ assert.equal(f.data.Employee.find(e=>e.email==='new@a.test').invite_status,'sent');
  assert.deepEqual(sent,[{email:'new@a.test',role:'user'}]);
  assert.equal(f.data.Employee.filter(e=>e.email==='new@a.test').length,1);
  assert.ok(f.data.Organization[0].pending_invites.some(i=>i.email==='new@a.test'));
@@ -240,6 +243,8 @@ test('invitation rejection is explicit and retry reuses the employee record', as
  for(let i=0;i<2;i++){
   const r=await f.invoke('employeeCommand',body);
   assert.equal(r.body.sent,false);assert.equal(r.body.directory_saved,true);
+  assert.equal(r.body.entry.invite_status,'failed');
+  assert.equal(r.body.entry.invite_error,'Email sending is unavailable');
   assert.equal(r.body.error,'Email sending is unavailable');
  }
  assert.equal(attempts,2);assert.equal(f.data.Employee.filter(e=>e.email==='new@a.test').length,1);
@@ -258,4 +263,16 @@ test('audit failure after accepted invitation does not misreport delivery failur
  f.data.AuditLog={push:()=>{throw Error('Audit unavailable')}};
  const r=await f.invoke('employeeCommand',{action:'invite',email:'new@a.test'});
  assert.equal(r.body.sent,true);
+});
+
+
+test('successful retry replaces failed invitation status without duplicating the employee', async () => {
+ const f=fixture();f.client.users={inviteUser:async()=>{throw Error('Provider unavailable')}};
+ const body={action:'invite',email:'new@a.test',role:'user'};
+ assert.equal((await f.invoke('employeeCommand',body)).body.entry.invite_status,'failed');
+ f.client.users.inviteUser=async()=>{};
+ const result=await f.invoke('employeeCommand',body);
+ assert.equal(result.body.entry.invite_status,'sent');
+ assert.equal(result.body.entry.invite_error,'');
+ assert.equal(f.data.Employee.filter(e=>e.email==='new@a.test').length,1);
 });

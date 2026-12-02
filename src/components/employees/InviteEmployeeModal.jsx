@@ -57,6 +57,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
     setResult(null);
     setSending(true);
     inFlight.current = true;
+    let timeoutId;
     try {
       const level = levels.find(l => l.value === form.user_level);
       const appRole = level?.is_admin ? 'admin' : 'user';
@@ -70,14 +71,14 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
       // platform invite, so one call decides the outcome.
       let inviteResult = {};
       try {
-        const response = await base44.functions.invoke('employeeCommand', {
+        const response = await Promise.race([base44.functions.invoke('employeeCommand', {
           action: 'invite',
           email,
           role: appRole,
           full_name: form.full_name,
           user_level: form.user_level,
           ...details,
-        });
+        }), new Promise((_, reject) => { timeoutId = setTimeout(() => reject(new Error('No response after 45 seconds. The invitation may still be processing. Refresh Employees to check the invite status before sending again.')), 45000); })]);
         inviteResult = response?.data ?? response ?? {};
       } catch (err) {
         inviteResult = {
@@ -96,7 +97,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
       queryClient.invalidateQueries({ queryKey: ['org-seat-info', organizationId] });
       queryClient.invalidateQueries({ queryKey: ['org-seat-count', organizationId] });
 
-      if (inviteResult.sent) {
+      if (inviteResult.sent === true) {
         const message = 'Invite sent to ' + email + '. They now appear in Employees. Ask them to check their inbox and spam folder.';
         toast.success(message, {duration: 10000});
         onInvited?.({email, message, warning: inviteResult.warning || ''});
@@ -112,6 +113,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
       setResult({ type: 'error', message: `Could not add this employee: ${readApiError(err)}` });
       toast.error(readApiError(err), {duration: 10000});
     }
+    clearTimeout(timeoutId);
     setSending(false);
     inFlight.current = false;
   };
@@ -130,6 +132,21 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
             )}
           </DialogDescription>
         </DialogHeader>
+
+        {sending && <p role="status" aria-live="polite" className="rounded-md border p-3 text-sm">Sending invitation… Please wait for confirmation.</p>}
+        {result && (
+          <div
+            role={result.type === 'error' ? 'alert' : 'status'}
+            className={`rounded-md border px-3 py-2 text-sm ${
+              result.type === 'error'
+                ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                : 'border-success/40 bg-success/10 text-success'
+            }`}
+          >
+            {result.message}
+          </div>
+        )}
+
 
         <fieldset disabled={sending} className="grid sm:grid-cols-2 gap-4 py-2">
           <div className="space-y-2">
@@ -173,19 +190,6 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
           </div>
         </fieldset>
 
-        {sending && <p role="status" aria-live="polite" className="rounded-md border p-3 text-sm">Sending invitation… Please wait for confirmation.</p>}
-        {result && (
-          <div
-            role={result.type === 'error' ? 'alert' : 'status'}
-            className={`rounded-md border px-3 py-2 text-sm ${
-              result.type === 'error'
-                ? 'border-destructive/40 bg-destructive/10 text-destructive'
-                : 'border-success/40 bg-success/10 text-success'
-            }`}
-          >
-            {result.message}
-          </div>
-        )}
 
         <DialogFooter>
           <Button variant="outline" onClick={close} disabled={sending}>
