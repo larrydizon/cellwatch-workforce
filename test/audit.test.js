@@ -22,6 +22,7 @@ function fixture(actor='boss', extra={}) {
  const entities=new Proxy({}, {get:(_,name)=>({
   get:async id=>structuredClone((data[name]||[]).find(r=>r.id===id)),
   filter:async (q={},opts={},limit=200)=>{
+   if(name==='User' && typeof opts==='object') throw Error('Not available for the User entity; use the app users endpoints');
    const rows=(data[name]||[]).filter(r=>matches(r,q));
    if(typeof opts==='string')return structuredClone(rows.slice(0,limit));
    const offset=Number(opts.cursor||0),size=opts.limit||200;
@@ -275,4 +276,14 @@ test('successful retry replaces failed invitation status without duplicating the
  assert.equal(result.body.entry.invite_status,'sent');
  assert.equal(result.body.entry.invite_error,'');
  assert.equal(f.data.Employee.filter(e=>e.email==='new@a.test').length,1);
+});
+
+
+test('new employee invitation works when User cursor API is unavailable', async () => {
+ const f=fixture();let sent=0;
+ f.client.users={inviteUser:async()=>{sent++}};
+ const r=await f.invoke('employeeCommand',{action:'invite',email:'brand-new@a.test',role:'user'});
+ assert.equal(r.status,200);assert.equal(r.body.sent,true);assert.equal(sent,1);
+ assert.equal(r.body.entry.email,'brand-new@a.test');
+ assert.equal(r.body.entry.invite_status,'sent');
 });

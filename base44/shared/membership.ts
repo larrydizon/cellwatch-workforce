@@ -17,7 +17,11 @@ export async function resolveEmployeeAccount(svc: any, orgId: string, email: str
   const linked = await svc.entities.User.get(entry.user_id).catch(() => null);
   if (matches(linked)) return linked;
  }
- const accounts = (await readAll(svc.entities.User, {organization_id: orgId, email})).filter(matches);
+ // User has a dedicated array/offset endpoint, not entities/User/v2/list.
+ // Two exact matches are enough to detect an ambiguous account without a global scan.
+ const result = await svc.entities.User.filter({organization_id: orgId, email}, 'id', 2);
+ if (!Array.isArray(result)) throw accessError('Could not verify the employee account', 502);
+ const accounts = result.filter(matches);
  if (accounts.length > 1) throw accessError('Ambiguous employee account');
  return accounts[0] || null;
 }
