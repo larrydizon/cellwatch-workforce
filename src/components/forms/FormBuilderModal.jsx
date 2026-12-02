@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Plus, Trash2, ChevronDown, ChevronUp, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
-import { INDUSTRIES, INDUSTRY_TEMPLATES, POSITIONS } from './IndustryTemplates';
+import { TEMPLATE_GROUPS, TEMPLATE_OPTIONS, INDUSTRY_TEMPLATES, POSITIONS } from './IndustryTemplates';
 import { JOB_TYPES } from '@/lib/jobTypes';
 
 const QUESTION_TYPES = [
@@ -78,11 +78,13 @@ export default function FormBuilderModal({ open, onOpenChange, editingForm }) {
     if (!selectedIndustry) { toast.error('Please select an industry'); return; }
     const template = INDUSTRY_TEMPLATES[selectedIndustry];
     if (template) {
+      if (template.title) setTitle(template.title);
+      if (template.frequency) setFrequency(template.frequency);
       setFormType(template.formType || 'prestart');
       setDescription(template.description || '');
       setQuestions(template.questions.length ? seedQuestions(template.questions) : [newQuestion()]);
     }
-    setIndustry(selectedIndustry === 'custom' ? '' : selectedIndustry);
+    setIndustry(selectedIndustry === 'custom' || template?.universal ? '' : selectedIndustry);
     setStep('builder');
   };
 
@@ -120,7 +122,7 @@ export default function FormBuilderModal({ open, onOpenChange, editingForm }) {
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {editingForm ? 'Edit Form' : step === 'industry' ? 'Choose Industry Template' : 'New Form'}
+            {editingForm ? 'Edit Form' : step === 'industry' ? 'Choose a Form Template' : 'New Form'}
           </DialogTitle>
         </DialogHeader>
 
@@ -128,23 +130,28 @@ export default function FormBuilderModal({ open, onOpenChange, editingForm }) {
         {step === 'industry' && (
           <div className="space-y-5 py-2">
             <p className="text-sm text-muted-foreground">
-              Select your industry to get a pre-built form tailored to your compliance needs, or start from scratch.
+              Select a template to get a pre-built form tailored to your compliance needs, or start from scratch.
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {INDUSTRIES.map(ind => (
-                <button
-                  key={ind.value}
-                  onClick={() => setSelectedIndustry(ind.value)}
-                  className={`text-left rounded-xl border p-4 text-sm font-medium transition-all ${
-                    selectedIndustry === ind.value
-                      ? 'border-primary bg-primary/5 text-primary ring-1 ring-primary'
-                      : 'border-border hover:border-primary/40 hover:bg-muted/50'
-                  }`}
-                >
-                  {ind.label}
-                </button>
-              ))}
-            </div>
+            {TEMPLATE_GROUPS.map(group => (
+              <div key={group.heading} className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.heading}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {group.items.map(ind => (
+                    <button
+                      key={ind.value}
+                      onClick={() => setSelectedIndustry(ind.value)}
+                      className={`text-left rounded-xl border p-4 text-sm font-medium transition-all ${
+                        selectedIndustry === ind.value
+                          ? 'border-primary bg-primary/5 text-primary ring-1 ring-primary'
+                          : 'border-border hover:border-primary/40 hover:bg-muted/50'
+                      }`}
+                    >
+                      {ind.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
             <DialogFooter>
               <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
               <Button onClick={handleIndustryContinue} className="gap-2">
@@ -162,7 +169,7 @@ export default function FormBuilderModal({ open, onOpenChange, editingForm }) {
               {!editingForm && selectedIndustry && (
                 <div className="flex items-center gap-2">
                   <span className="text-xs bg-primary/10 text-primary px-2.5 py-1 rounded-full font-medium">
-                    {INDUSTRIES.find(i => i.value === selectedIndustry)?.label} template
+                    {TEMPLATE_OPTIONS.find(i => i.value === selectedIndustry)?.label} template
                   </span>
                   <button
                     onClick={() => setStep('industry')}

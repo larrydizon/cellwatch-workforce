@@ -1,5 +1,7 @@
 // Industry-based form templates with pre-populated questions
 
+import { ACC_INCIDENT_TEMPLATE } from './accIncidentTemplate';
+
 export const INDUSTRIES = [
   { value: 'telecom', label: '📡 Telecommunications / Fibre' },
   { value: 'roading', label: '🛣️ Roading & Highways' },
@@ -15,6 +17,18 @@ export const INDUSTRIES = [
   { value: 'office', label: '🏢 Office Staff' },
   { value: 'custom', label: '✏️ Start from scratch' },
 ];
+
+// Compliance and reporting forms — not tied to an industry or position
+export const COMPLIANCE_TEMPLATES = [
+  { value: 'acc_incident', label: '🩺 ACC Injury & Incident Report' },
+];
+
+export const TEMPLATE_GROUPS = [
+  { heading: 'Industry templates', items: INDUSTRIES },
+  { heading: 'Compliance & reporting', items: COMPLIANCE_TEMPLATES },
+];
+
+export const TEMPLATE_OPTIONS = [...INDUSTRIES, ...COMPLIANCE_TEMPLATES];
 
 // Worker position options (map 1:1 to INDUSTRY_TEMPLATES keys for form matching)
 export const POSITIONS = [
@@ -419,6 +433,9 @@ export const INDUSTRY_TEMPLATES = {
       q('I confirm I understand today\'s work, hazards, controls, and I will stop work if unsafe', 'signature'),
     ],
   },
+
+  // ─── ACC INJURY & INCIDENT REPORT ─────────────────────────────────────────
+  acc_incident: ACC_INCIDENT_TEMPLATE,
 
   // ─── CUSTOM ───────────────────────────────────────────────────────────────
   custom: {
