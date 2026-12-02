@@ -1,3 +1,4 @@
+import { nzSafetyForm } from '@/lib/nzSafety';
 import SavedAnswers from './SavedAnswers';
 import { readApiError } from '@/lib/apiError';
 import React, { useState } from 'react';
@@ -11,6 +12,7 @@ import moment from 'moment';
 import QuestionField from './QuestionField';
 
 export default function CompleteFormModal({ form, assignment, open, onOpenChange, onCompleted = undefined }) {
+  form = nzSafetyForm(form);
   const queryClient = useQueryClient();
   const [answers, setAnswers] = useState({});
   const [reuse, setReuse] = useState(null);

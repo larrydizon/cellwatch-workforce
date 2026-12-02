@@ -136,23 +136,9 @@
       ]
     },
     "update": {
-      "$and": [
-        {
-          "data.organization_id": "{{user.data.organization_id}}"
-        },
-        {
-          "$or": [
-            {
-              "data.employee_email": "{{user.email}}"
-            },
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            }
-          ]
-        }
-      ]
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
     },
     "delete": {
       "$and": [

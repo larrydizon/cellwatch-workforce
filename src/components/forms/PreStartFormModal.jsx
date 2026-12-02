@@ -33,7 +33,11 @@ export default function PreStartFormModal({
   const submitMutation = useMutation({
     mutationFn: submitFormResponse,
     onError: error => toast.error(readApiError(error)),
-    onSuccess: () => {
+    onSuccess: (submission) => {
+      if (submission.safe_to_start === false) {
+        toast.error('Safety concerns recorded. Stop and contact your supervisor; resolve the concerns before starting work.');
+        return;
+      }
       const nextCompleted = [...completedForms, currentForm.id];
       setCompletedForms(nextCompleted);
       queryClient.invalidateQueries({ queryKey: ['form-submissions'] });

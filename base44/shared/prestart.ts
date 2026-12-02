@@ -1,3 +1,4 @@
+import { nzSafetyForm } from './nzSafety.ts';
 import { readAll } from './pagination.ts';
 import { formTiming } from './formTiming.ts';
 import { distanceMetres } from './geofence.ts';
@@ -15,14 +16,14 @@ export async function prestartRequirements(svc: any, org: any, email: string, jo
  const assignments = await readAll(svc.entities.FormAssignment, {organization_id: org.id, employee_email: email});
  const employees = await readAll(svc.entities.Employee, {organization_id: org.id, email});
  const position = employees[0]?.position || '';
- const templates = await readAll(svc.entities.FormTemplate, {organization_id: org.id});
+ const templates = (await readAll(svc.entities.FormTemplate, {organization_id: org.id})).map(nzSafetyForm);
  const assigned = new Set(assignments.map((a: any) => a.form_template_id));
  const prestarts = templates.filter((f: any) => f.is_active !== false && f.form_type === 'prestart' &&
   (assigned.has(f.id) || ((!f.industry || f.industry === position) && (!(f.job_types || []).length || f.job_types.includes(job?.job_type)))));
  const timezone = org.timezone || 'Pacific/Auckland';
  const today = workDay(now, timezone);
  const submissions = job ? await readAll(svc.entities.FormSubmission, {organization_id: org.id, employee_email: email, job_id: job.id}) : [];
- const completed = new Set(submissions.filter((s: any) => workDay(s.submitted_at, timezone) === today).map((s: any) => s.form_template_id));
+ const completed = new Set(submissions.filter((s: any) => workDay(s.submitted_at, timezone) === today && s.safe_to_start === true).map((s: any) => s.form_template_id));
  const pending = assignments.filter((a: any) => ['pending','overdue'].includes(a.status));
  const other = templates.filter((f: any) => f.is_active !== false && f.form_type !== 'prestart' && f.form_type !== 'induction' && pending.some((a: any) => a.form_template_id === f.id));
  return {prestarts, before: [...prestarts.filter((f: any) => !completed.has(f.id)), ...other.filter((f: any) => formTiming(f) === 'before_clockin')],

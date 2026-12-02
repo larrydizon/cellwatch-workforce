@@ -1,3 +1,4 @@
+import { nzSafetyForm } from '../../shared/nzSafety.ts';
 import { prestartRequirements, workDay, previousDay } from '../../shared/prestart.ts';
 import { readAll } from '../../shared/pagination.ts';
 import { requireMembership } from '../../shared/membership.ts';
@@ -27,7 +28,7 @@ export default async function (req: Request): Promise<Response> {
     if (!body.form_template_id) return fail('Form template is required');
 
     const svc = base44.asServiceRole;
-    const form: any = await svc.entities.FormTemplate.get(body.form_template_id);
+    const form: any = nzSafetyForm(await svc.entities.FormTemplate.get(body.form_template_id));
     if (!form || form.organization_id !== user.organization_id || form.is_active === false) {
       return fail('Form not found', 404);
     }
@@ -54,7 +55,7 @@ export default async function (req: Request): Promise<Response> {
       const source = previous.find((r: any) => (job ? r.job_id === job.id : !r.job_id) && compatible(r) && (form.form_type !== 'prestart' ||
         (!!job && r.job_id === job.id && workDay(r.submitted_at, organization.timezone || 'Pacific/Auckland') === yesterday)));
       return Response.json({saved: source ? {id: source.id, submitted_at: source.submitted_at,
-        answers: (source.answers || []).filter((a: any) => !(form.questions || []).some((q: any) => q.id === a.question_id && ['signature','date'].includes(q.type)))} : null});
+        answers: (source.answers || []).filter((a: any) => !(form.questions || []).some((q: any) => q.id === a.question_id && (q.fresh || ['signature','date'].includes(q.type))))} : null});
     }
     let reused: any = null;
     if (body.reused_from_submission_id) {
@@ -123,13 +124,16 @@ export default async function (req: Request): Promise<Response> {
       answers,
       question_snapshot: questions,
       work_details: workDetails,
+      guidance_version: form.guidance_version || '',
+      guidance_sources: form.guidance_sources || [],
+      safe_to_start: form.form_type !== 'prestart' || (suppliedById.get('nz_ready') === 'Yes - ready to start safely' && suppliedById.get('nz_fitness') === 'Yes, safe for the planned tasks'),
       form_type: form.form_type,
       ...(reused ? {reused_from_submission_id: reused.id, no_new_hazards: body.no_new_hazards === true} : {}),
       submitted_at: new Date().toISOString(),
       ...(job ? { job_id: job.id, job_title: job.title } : {}),
     });
 
-    if (assignment) {
+    if (assignment && submission.safe_to_start !== false) {
       await svc.entities.FormAssignment.update(assignment.id, {
         status: 'completed',
         completed_at: new Date().toISOString(),

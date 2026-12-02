@@ -1,3 +1,4 @@
+import { nzSafetyForm } from '@/lib/nzSafety';
 import React, { useState, useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -103,7 +104,7 @@ export default function FormBuilderModal({ open, onOpenChange, editingForm }) {
 
   const handleSave = () => {
     if (!title.trim()) { toast.error('Please enter a form title'); return; }
-    saveMutation.mutate({ title, description, form_type: formType, frequency, industry, job_types: jobTypes, questions, is_active: true });
+    saveMutation.mutate(nzSafetyForm({ title, description, form_type: formType, frequency, industry, job_types: jobTypes, questions, is_active: true }));
   };
 
   const addQuestion = () => setQuestions(q => [...q, newQuestion()]);

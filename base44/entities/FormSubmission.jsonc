@@ -53,6 +53,18 @@
     },
     "form_type": {
       "type": "string"
+    },
+    "guidance_version": {
+      "type": "string"
+    },
+    "guidance_sources": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "safe_to_start": {
+      "type": "boolean"
     }
   },
   "required": [
@@ -62,23 +74,9 @@
   ],
   "rls": {
     "create": {
-      "$and": [
-        {
-          "data.organization_id": "{{user.data.organization_id}}"
-        },
-        {
-          "$or": [
-            {
-              "data.employee_email": "{{user.email}}"
-            },
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            }
-          ]
-        }
-      ]
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
     },
     "read": {
       "$and": [
@@ -100,23 +98,9 @@
       ]
     },
     "update": {
-      "$and": [
-        {
-          "data.organization_id": "{{user.data.organization_id}}"
-        },
-        {
-          "$or": [
-            {
-              "data.employee_email": "{{user.email}}"
-            },
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            }
-          ]
-        }
-      ]
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
     },
     "delete": {
       "$and": [

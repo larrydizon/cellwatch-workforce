@@ -38,6 +38,8 @@ export function createFormPdf(submission) {
     line('Quick-filled from saved submission: ' + submission.reused_from_submission_id);
     line('No new hazards confirmed today: ' + (submission.no_new_hazards === true ? 'Yes' : 'Not confirmed'));
   }
+  if (submission.guidance_version) line('NZ guidance question set: ' + submission.guidance_version);
+  if (submission.safe_to_start === false) line('UNRESOLVED SAFETY CONCERNS - DO NOT START WORK', true);
   line('Answers and acknowledgements', true, 13);
   for (const [index, answer] of (submission.answers || []).entries()) {
     line((index + 1) + '. ' + (answer.question_label || answer.question_id), true);
@@ -45,6 +47,7 @@ export function createFormPdf(submission) {
     line(Array.isArray(value) ? value.join(', ') : typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value ?? 'Not answered'));
   }
   line('This report records the submitted answers and work details available at submission. Later changes to the job or shift are not substituted.', false, 8);
+  for (const source of submission.guidance_sources || []) { line(source.title, false, 8); line(source.url, false, 8); }
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page++) {
     doc.setPage(page); doc.setFontSize(8);doc.setTextColor(100);
