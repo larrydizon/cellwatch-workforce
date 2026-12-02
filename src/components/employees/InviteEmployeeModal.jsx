@@ -18,6 +18,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
   const queryClient = useQueryClient();
   const [form, setForm] = useState(EMPTY);
   const [sending, setSending] = useState(false);
+  const [result, setResult] = useState(null); // { type: 'error', message } kept on screen until retried
 
   const { data: levels = [] } = useQuery({
     queryKey: ['user-levels', organizationId],
@@ -48,7 +49,11 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
 
   const handleInvite = async () => {
     const email = form.email.trim().toLowerCase();
-    if (!email) return;
+    if (!email) {
+      setResult({ type: 'error', message: 'Enter an email address before sending the invite.' });
+      return;
+    }
+    setResult(null);
     setSending(true);
     try {
       // Seat limit is a hard block: the directory can never grow past the plan.
@@ -57,6 +62,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
       const seatCount = await base44.entities.Employee.count({ organization_id: organizationId, is_active: { $ne: false } });
       const alreadyListed = await base44.entities.Employee.count({ organization_id: organizationId, email, is_active: { $ne: false } });
       if (seatLimit !== null && seatCount >= seatLimit && !alreadyListed) {
+        setResult({ type: 'error', message: `All ${seatLimit} seats are in use. Upgrade your plan to add more employees.` });
         toast.error(`All ${seatLimit} seats are in use. Upgrade your plan to add more employees.`);
         setSending(false);
         return;
@@ -105,12 +111,12 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
         }],
       } });
 
-      // Send the login invite last
-      let inviteSent = true;
+      // Send the login invite last and keep the real reason if it fails
+      let inviteError = null;
       try {
         await base44.users.inviteUser(email, appRole);
-      } catch {
-        inviteSent = false;
+      } catch (err) {
+        inviteError = err?.response?.data?.message || err?.message || 'The invitation service rejected the request.';
       }
 
       queryClient.invalidateQueries({ queryKey: ['employees'] });
@@ -125,21 +131,28 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
         actor_name: me?.full_name,
         metadata: { role: appRole, user_level: form.user_level },
       });
-      if (inviteSent) {
-        toast.success(`Invitation sent to ${email}`);
+      if (inviteError) {
+        setResult({
+          type: 'error',
+          message: `${email} is on your team list, but the invitation email was not sent: ${inviteError}`,
+        });
+        toast.error(`Invitation email not sent to ${email}`);
       } else {
-        toast.warning(`${email} was added to the team, but no new invite was sent — they may already have one.`);
+        setResult({ type: 'success', message: `Invitation email sent to ${email}.` });
+        toast.success(`Invitation sent to ${email}`);
+        setForm(EMPTY);
+        onOpenChange(false);
       }
-      setForm(EMPTY);
-      onOpenChange(false);
-    } catch {
+    } catch (err) {
+      const reason = err?.response?.data?.message || err?.message || 'Unknown error';
+      setResult({ type: 'error', message: `Could not add this employee: ${reason}` });
       toast.error('Could not add this employee');
     }
     setSending(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) setForm(EMPTY); }}>
+    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) { setForm(EMPTY); setResult(null); } }}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add Employee</DialogTitle>
@@ -195,10 +208,23 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
           </div>
         </div>
 
+        {result && (
+          <div
+            role="status"
+            className={`rounded-md border px-3 py-2 text-sm ${
+              result.type === 'error'
+                ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                : 'border-success/40 bg-success/10 text-success'
+            }`}
+          >
+            {result.message}
+          </div>
+        )}
+
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={handleInvite} disabled={sending || !form.email.trim()}>
-            {sending ? 'Sending...' : 'Send Invite'}
+            {sending ? 'Sending...' : result?.type === 'error' ? 'Try Again' : 'Send Invite'}
           </Button>
         </DialogFooter>
       </DialogContent>
