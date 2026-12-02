@@ -1,3 +1,4 @@
+import InviteStatus from './InviteStatus';
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +21,7 @@ export default function EmployeeCard({ emp, levels, isAdmin, onDashboard, onProf
         </div>
         <div className="flex-1 min-w-0">
           <p className="font-semibold text-sm truncate">{emp.full_name || 'Unknown'}</p>
+          <InviteStatus employee={emp} />
           <p className="text-xs text-muted-foreground truncate">{emp.job_title || 'No title set'}</p>
           <div className="flex items-center gap-2 mt-2">
             <Badge variant="outline" className={roleBadgeColors[emp.role] || ""}>

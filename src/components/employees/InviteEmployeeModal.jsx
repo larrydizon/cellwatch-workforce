@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -7,16 +7,16 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { Check } from 'lucide-react';
 import { POSITIONS } from '@/components/forms/IndustryTemplates';
 import { readApiError } from '@/lib/apiError';
 
 const EMPTY = { full_name: '', email: '', user_level: '', phone: '', position: '', job_title: '' };
 
-export default function InviteEmployeeModal({ open, onOpenChange, organizationId }) {
+export default function InviteEmployeeModal({ open, onOpenChange, organizationId, onInvited = undefined }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(EMPTY);
   const [sending, setSending] = useState(false);
+  const inFlight = useRef(false);
   const [result, setResult] = useState(null); // { type: 'error', message } kept on screen until retried
 
   const { data: levels = [] } = useQuery({
@@ -46,9 +46,9 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
 
   const set = (key, value) => { setForm(f => ({ ...f, [key]: value })); setResult(null); };
   const close = () => { onOpenChange(false); setForm(EMPTY); setResult(null); };
-  const inviteSent = result?.type === 'success';
 
   const handleInvite = async () => {
+    if (inFlight.current) return;
     const email = form.email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setResult({ type: 'error', message: 'Enter a valid email address before sending the invite.' });
@@ -56,6 +56,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
     }
     setResult(null);
     setSending(true);
+    inFlight.current = true;
     try {
       const level = levels.find(l => l.value === form.user_level);
       const appRole = level?.is_admin ? 'admin' : 'user';
@@ -77,7 +78,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
           user_level: form.user_level,
           ...details,
         });
-        inviteResult = response?.data || {};
+        inviteResult = response?.data ?? response ?? {};
       } catch (err) {
         inviteResult = {
           sent: false,
@@ -85,25 +86,34 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
         };
       }
 
+      if (inviteResult.entry?.id) {
+        queryClient.setQueryData(['employees', organizationId], (old = []) => {
+          const rows = Array.isArray(old) ? old : [];
+          return [...rows.filter(e => e.id !== inviteResult.entry.id), inviteResult.entry];
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ['employees'] });
       queryClient.invalidateQueries({ queryKey: ['org-seat-info', organizationId] });
       queryClient.invalidateQueries({ queryKey: ['org-seat-count', organizationId] });
 
       if (inviteResult.sent) {
-        setResult({ type: 'success', message: `Invitation accepted for sending to ${email}. Ask them to check their inbox and spam folder.` });
-        toast.success(`Invitation sent to ${email}`);
+        const message = 'Invite sent to ' + email + '. They now appear in Employees. Ask them to check their inbox and spam folder.';
+        toast.success(message, {duration: 10000});
+        onInvited?.({email, message, warning: inviteResult.warning || ''});
+        close();
       } else {
         setResult({
           type: 'error',
           message: `${inviteResult.directory_saved ? 'Employee saved. Invitation could not be sent: ' : 'Invitation was not confirmed: '}${inviteResult.error || 'No delivery confirmation was returned.'}`,
         });
-        toast.error(`Invitation email not sent to ${email}`);
+        toast.error(inviteResult.error || 'Invitation was not confirmed. Check the error shown in this window.', {duration: 10000});
       }
     } catch (err) {
       setResult({ type: 'error', message: `Could not add this employee: ${readApiError(err)}` });
-      toast.error('Could not add this employee');
+      toast.error(readApiError(err), {duration: 10000});
     }
     setSending(false);
+    inFlight.current = false;
   };
 
   return (
@@ -163,6 +173,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
           </div>
         </fieldset>
 
+        {sending && <p role="status" aria-live="polite" className="rounded-md border p-3 text-sm">Sending invitation… Please wait for confirmation.</p>}
         {result && (
           <div
             role={result.type === 'error' ? 'alert' : 'status'}
@@ -178,18 +189,13 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
 
         <DialogFooter>
           <Button variant="outline" onClick={close} disabled={sending}>
-            {inviteSent ? 'Done' : 'Cancel'}
+            Cancel
           </Button>
           <Button
             onClick={handleInvite}
-            disabled={sending || inviteSent || !form.email.trim()}
-            className={inviteSent ? 'bg-success text-success-foreground hover:bg-success disabled:opacity-100' : undefined}
+            disabled={sending || !form.email.trim()}
           >
-            {sending ? 'Sending...' : inviteSent ? (
-              <>
-                <Check className="h-4 w-4" /> Sent
-              </>
-            ) : result?.type === 'error' ? 'Try Again' : 'Send Invite'}
+            {sending ? 'Sending invitation…' : result?.type === 'error' ? 'Try Again' : 'Send Invite'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -125,6 +125,22 @@
       "type": "string",
       "format": "date-time",
       "description": "When the employee made their presence-check choice. Presence means they have already been asked."
+    },
+    "invite_status": {
+      "type": "string",
+      "enum": [
+        "sending",
+        "sent",
+        "failed"
+      ],
+      "description": "Latest invitation attempt: sent means accepted by the email service, not inbox delivery."
+    },
+    "invite_sent_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "invite_error": {
+      "type": "string"
     }
   },
   "required": [

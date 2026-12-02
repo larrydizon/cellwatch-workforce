@@ -105,11 +105,12 @@ export default async function (req: Request): Promise<Response> {
       const employeeDetails = {
         organization_id: organization.id, email: inviteEmail, user_id: account?.id || '',
         full_name: String(body.full_name || existing?.full_name || inviteEmail),
-        role, user_level: String(body.user_level || ''), is_active: true,
+        role, user_level: String(body.user_level || ''), is_active: true, invite_status: 'sending', invite_error: '',
         phone: String(body.phone || ''), position: String(body.position || ''), job_title: String(body.job_title || ''),
       };
-      if (existing) await svc.entities.Employee.update(existing.id, employeeDetails);
-      else await svc.entities.Employee.create(employeeDetails);
+      let inviteEntry = existing
+        ? await svc.entities.Employee.update(existing.id, employeeDetails)
+        : await svc.entities.Employee.create(employeeDetails);
 
       const pending = (organization.pending_invites || []).filter((item: any) => normalizeEmail(item.email) !== inviteEmail);
       await svc.entities.Organization.update(organization.id, {
@@ -135,6 +136,15 @@ export default async function (req: Request): Promise<Response> {
       }
       if (reason) console.error('employee invite failed', { email: inviteEmail, reason });
       const sent = !reason;
+      const outcome = { invite_status: sent ? 'sent' : 'failed', invite_error: reason,
+        ...(sent ? {invite_sent_at: new Date().toISOString()} : {}) };
+      let statusWarning = '';
+      try {
+        inviteEntry = await svc.entities.Employee.update(inviteEntry.id, outcome);
+      } catch {
+        inviteEntry = {...inviteEntry, ...outcome};
+        statusWarning = 'The invitation result could not be saved to the employee record. Refresh to check before resending.';
+      }
 
       await writeAudit(base44, {
         organization_id: organization.id,
@@ -149,7 +159,7 @@ export default async function (req: Request): Promise<Response> {
         metadata: { role, user_level: body.user_level || '' },
       }).catch(() => console.error('Could not record invitation audit event'));
 
-      return Response.json({ sent, directory_saved: true, error: sent ? '' : reason });
+      return Response.json({ sent, directory_saved: true, entry: inviteEntry, warning: statusWarning, error: sent ? '' : reason });
     }
     if (existing?.is_active === false && !(isManager && fields.is_active === true)) throw accessError();
     if (fields.role !== undefined && !['user', ...MANAGER_ROLES].includes(String(fields.role))) throw accessError('Invalid role', 400);

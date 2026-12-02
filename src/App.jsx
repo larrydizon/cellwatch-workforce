@@ -1,3 +1,4 @@
+import { Toaster as SonnerToaster } from 'sonner';
 import { Suspense, lazy } from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -133,6 +134,7 @@ function App() {
           </Suspense>
         </Router>
         <Toaster />
+        <SonnerToaster richColors position="top-center" closeButton />
       </QueryClientProvider>
     </AuthProvider>
   )

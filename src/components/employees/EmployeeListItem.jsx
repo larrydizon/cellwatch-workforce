@@ -1,3 +1,4 @@
+import InviteStatus from './InviteStatus';
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +21,7 @@ export default function EmployeeListItem({ emp, levels, isAdmin, onDashboard, on
         </div>
         <div className="min-w-0">
           <p className="font-semibold text-sm truncate">{emp.full_name || 'Unknown'}</p>
+          <InviteStatus employee={emp} />
           <p className="text-xs text-muted-foreground truncate">{emp.email}</p>
         </div>
       </div>

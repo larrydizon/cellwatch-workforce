@@ -1,3 +1,4 @@
+import { readAll } from '@/lib/readAll';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
@@ -21,6 +22,7 @@ import { userLevelLabel, isAdminUser } from '@/lib/employeeProfile';
 export default function Employees() {
   const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const [search, setSearch] = useState('');
+  const [inviteNotice, setInviteNotice] = useState(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const [levelsOpen, setLevelsOpen] = useState(false);
@@ -33,7 +35,7 @@ export default function Employees() {
 
   const { data: employees = [], isLoading, isError } = useQuery({
     queryKey: ['employees', user?.organization_id],
-    queryFn: () => base44.entities.Employee.filter({ organization_id: user.organization_id }, 'full_name', 200),
+    queryFn: () => readAll(base44.entities.Employee, { organization_id: user.organization_id }, 'full_name'),
     enabled: !!user?.organization_id,
   });
 
@@ -96,6 +98,11 @@ export default function Employees() {
         </div>
       </div>
 
+      {inviteNotice && <div role="status" aria-live="polite" className="rounded-lg border border-green-500/40 bg-green-500/10 p-4 text-sm">
+        <p className="font-semibold">{inviteNotice.message}</p>
+        {inviteNotice.warning && <p role="alert" className="mt-2 text-destructive">{inviteNotice.warning}</p>}
+        <Button variant="ghost" size="sm" onClick={() => setInviteNotice(null)}>Dismiss</Button>
+      </div>}
       {/* Search */}
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -122,7 +129,7 @@ export default function Employees() {
             </div>
           ))}
         </div>
-      ) : isError || filtered.length === 0 ? (
+      ) : isError ? (<p role="alert" className="text-destructive">Employees could not be loaded. Refresh the page to retry; this does not mean your invitation failed.</p>) : filtered.length === 0 ? (
         <div className="max-w-md mx-auto text-center py-16 space-y-3">
           <UserIcon className="h-8 w-8 mx-auto text-muted-foreground" />
           <p className="font-semibold">No employees to show</p>
@@ -172,6 +179,7 @@ export default function Employees() {
       )}
 
       <InviteEmployeeModal
+        onInvited={(notice) => { setInviteNotice(notice); setSearch(''); }}
         open={inviteOpen}
         onOpenChange={setInviteOpen}
         organizationId={user?.organization_id}
