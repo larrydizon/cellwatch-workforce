@@ -86,19 +86,30 @@ export default async function (req: Request): Promise<Response> {
       const isOwner = normalizeEmail(organization.owner_email) === normalizeEmail(user.email);
       if (!isManager && !isOwner) throw accessError('Manager access required');
       const inviteEmail = normalizeEmail(body.email);
-      if (!inviteEmail) return Response.json({ error: 'An email address is required' }, { status: 400 });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail)) return Response.json({ error: 'Enter a valid email address' }, { status: 400 });
+      if (isWorkspaceReadOnly(organization)) throw accessError('This workspace is read-only until the subscription is renewed');
       const role = body.role === 'admin' ? 'admin' : 'user';
+      if (role === 'admin' && user.role !== 'admin') throw accessError('Only administrators can invite another administrator');
 
       const limit = seatLimitFor(organization);
       if (limit !== null) {
         const used = await svc.entities.Employee.count({ organization_id: organization.id, is_active: { $ne: false } });
-        if (used > limit) {
+        if ((!existing || existing.is_active === false) && used >= limit) {
           return Response.json(
             { error: `All ${limit} seats on this plan are in use. Upgrade to add more people.` },
             { status: 409 },
           );
         }
       }
+
+      const employeeDetails = {
+        organization_id: organization.id, email: inviteEmail, user_id: account?.id || '',
+        full_name: String(body.full_name || existing?.full_name || inviteEmail),
+        role, user_level: String(body.user_level || ''), is_active: true,
+        phone: String(body.phone || ''), position: String(body.position || ''), job_title: String(body.job_title || ''),
+      };
+      if (existing) await svc.entities.Employee.update(existing.id, employeeDetails);
+      else await svc.entities.Employee.create(employeeDetails);
 
       const pending = (organization.pending_invites || []).filter((item: any) => normalizeEmail(item.email) !== inviteEmail);
       await svc.entities.Organization.update(organization.id, {
@@ -114,18 +125,13 @@ export default async function (req: Request): Promise<Response> {
         }],
       });
 
-      // The documented invite call, sent as the manager who asked for it, with the
-      // service role as a fallback when that session is refused.
+      // Use the app-runtime invitation API with the authenticated caller.
+      // Service-role clients have no auth/users module; retrying there hid the failure.
       let reason = '';
       try {
-        await base44.auth.inviteUser(inviteEmail, role);
-      } catch (callerError: any) {
-        try {
-          await svc.auth.inviteUser(inviteEmail, role);
-        } catch (error: any) {
-          reason = readApiError(callerError, '')
-            || readApiError(error, 'The invitation service rejected the request.');
-        }
+        await base44.users.inviteUser(inviteEmail, role);
+      } catch (error: any) {
+        reason = readApiError(error, 'The invitation service rejected the request.');
       }
       if (reason) console.error('employee invite failed', { email: inviteEmail, reason });
       const sent = !reason;
@@ -141,9 +147,9 @@ export default async function (req: Request): Promise<Response> {
           : `Invitation email to ${inviteEmail} was not sent: ${reason}`,
         target: inviteEmail,
         metadata: { role, user_level: body.user_level || '' },
-      });
+      }).catch(() => console.error('Could not record invitation audit event'));
 
-      return Response.json({ sent, error: sent ? '' : reason });
+      return Response.json({ sent, directory_saved: true, error: sent ? '' : reason });
     }
     if (existing?.is_active === false && !(isManager && fields.is_active === true)) throw accessError();
     if (fields.role !== undefined && !['user', ...MANAGER_ROLES].includes(String(fields.role))) throw accessError('Invalid role', 400);

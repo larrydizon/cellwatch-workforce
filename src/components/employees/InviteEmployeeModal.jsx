@@ -9,7 +9,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { toast } from 'sonner';
 import { Check } from 'lucide-react';
 import { POSITIONS } from '@/components/forms/IndustryTemplates';
-import { listDirectoryMembers, upsertDirectoryRecord } from '@/lib/employeeDirectory';
 import { readApiError } from '@/lib/apiError';
 
 const EMPTY = { full_name: '', email: '', user_level: '', phone: '', position: '', job_title: '' };
@@ -45,29 +44,19 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
     setForm(f => ({ ...f, user_level: fallback.value }));
   }, [open, levels, form.user_level]);
 
-  const set = (key, value) => setForm(f => ({ ...f, [key]: value }));
+  const set = (key, value) => { setForm(f => ({ ...f, [key]: value })); setResult(null); };
+  const close = () => { onOpenChange(false); setForm(EMPTY); setResult(null); };
   const inviteSent = result?.type === 'success';
 
   const handleInvite = async () => {
     const email = form.email.trim().toLowerCase();
-    if (!email) {
-      setResult({ type: 'error', message: 'Enter an email address before sending the invite.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setResult({ type: 'error', message: 'Enter a valid email address before sending the invite.' });
       return;
     }
     setResult(null);
     setSending(true);
     try {
-      // Seat limit is a hard block: the directory can never grow past the plan.
-      const orgDoc = await base44.entities.Organization.get(organizationId);
-      const seatLimit = orgDoc.seat_limit ?? null;
-      const seatCount = await base44.entities.Employee.count({ organization_id: organizationId, is_active: { $ne: false } });
-      const alreadyListed = await base44.entities.Employee.count({ organization_id: organizationId, email, is_active: { $ne: false } });
-      if (seatLimit !== null && seatCount >= seatLimit && !alreadyListed) {
-        setResult({ type: 'error', message: `All ${seatLimit} seats are in use. Upgrade your plan to add more employees.` });
-        toast.error(`All ${seatLimit} seats are in use. Upgrade your plan to add more employees.`);
-        setSending(false);
-        return;
-      }
       const level = levels.find(l => l.value === form.user_level);
       const appRole = level?.is_admin ? 'admin' : 'user';
       const details = {
@@ -75,24 +64,6 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
         position: form.position,
         job_title: form.job_title,
       };
-
-      // Re-use an existing directory entry when an invitation is sent again.
-      let existing = null;
-      try {
-        const users = await listDirectoryMembers();
-        existing = users.find(u => u.email?.toLowerCase() === email) || null;
-      } catch {
-        existing = null;
-      }
-
-      // Add them to the team directory first, so they show up even if the invite cannot be sent
-      await upsertDirectoryRecord(organizationId, email, {
-        ...details,
-        is_active: true,
-        full_name: form.full_name || existing?.full_name || email,
-        role: appRole,
-        user_level: form.user_level,
-      });
 
       // The server records the invitation on the organization and sends the
       // platform invite, so one call decides the outcome.
@@ -102,7 +73,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
           action: 'invite',
           email,
           role: appRole,
-          full_name: form.full_name || existing?.full_name || '',
+          full_name: form.full_name,
           user_level: form.user_level,
           ...details,
         });
@@ -110,7 +81,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
       } catch (err) {
         inviteResult = {
           sent: false,
-          error: readApiError(err, 'The invitation service rejected the request.'),
+          error: readApiError(err, 'No confirmation was received. Check with the recipient before retrying.'),
         };
       }
 
@@ -119,12 +90,12 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
       queryClient.invalidateQueries({ queryKey: ['org-seat-count', organizationId] });
 
       if (inviteResult.sent) {
-        setResult({ type: 'success', message: `Invitation email sent to ${email}.` });
+        setResult({ type: 'success', message: `Invitation accepted for sending to ${email}. Ask them to check their inbox and spam folder.` });
         toast.success(`Invitation sent to ${email}`);
       } else {
         setResult({
           type: 'error',
-          message: `${email} is on your team list, but the invitation email was not sent: ${inviteResult.error || 'unknown reason'}`,
+          message: `${inviteResult.directory_saved ? 'Employee saved. Invitation could not be sent: ' : 'Invitation was not confirmed: '}${inviteResult.error || 'No delivery confirmation was returned.'}`,
         });
         toast.error(`Invitation email not sent to ${email}`);
       }
@@ -136,7 +107,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) { setForm(EMPTY); setResult(null); } }}>
+    <Dialog open={open} onOpenChange={(v) => { if (!sending) { if (!v) close(); else onOpenChange(true); } }}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add Employee</DialogTitle>
@@ -150,7 +121,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid sm:grid-cols-2 gap-4 py-2">
+        <fieldset disabled={sending} className="grid sm:grid-cols-2 gap-4 py-2">
           <div className="space-y-2">
             <Label>Full Name</Label>
             <Input value={form.full_name} onChange={e => set('full_name', e.target.value)} placeholder="Jane Smith" />
@@ -190,11 +161,11 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
             <Label>Job Title</Label>
             <Input value={form.job_title} onChange={e => set('job_title', e.target.value)} placeholder="e.g. Senior Technician" />
           </div>
-        </div>
+        </fieldset>
 
         {result && (
           <div
-            role="status"
+            role={result.type === 'error' ? 'alert' : 'status'}
             className={`rounded-md border px-3 py-2 text-sm ${
               result.type === 'error'
                 ? 'border-destructive/40 bg-destructive/10 text-destructive'
@@ -206,7 +177,7 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={close} disabled={sending}>
             {inviteSent ? 'Done' : 'Cancel'}
           </Button>
           <Button
