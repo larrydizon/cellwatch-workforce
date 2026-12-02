@@ -20,7 +20,6 @@ import useLocationTrail from '@/hooks/useLocationTrail';
 import usePresenceChecks from '@/hooks/usePresenceChecks';
 import ShiftTrackingStatus from '@/components/timeclock/ShiftTrackingStatus';
 import { clockInSite, distanceMetres } from '@/lib/geo';
-import { formTiming } from '@/lib/formTiming';
 import JobArrivalPrompt from '@/components/timeclock/JobArrivalPrompt';
 import { jobArrivalSite, ARRIVAL_FRESH_MS } from '@/lib/jobArrival';
 
@@ -39,6 +38,7 @@ export default function TimeClock() {
   const [jobPickerOpen, setJobPickerOpen] = useState(false);
   const [location, setLocation] = useState(null);
   const [showPreStartForms, setShowPreStartForms] = useState(false);
+  const [clockInForms, setClockInForms] = useState([]);
   const [showSafetyForms, setShowSafetyForms] = useState(false);
   const [showDailyReport, setShowDailyReport] = useState(false);
   const clockInPointRef = useRef(null);
@@ -77,20 +77,14 @@ export default function TimeClock() {
     enabled: !!user?.organization_id,
   });
 
-  // Load active forms (used to resolve both general pre-start forms and assigned forms)
-  const { data: allForms = [] } = useQuery({
-    queryKey: ['clockin-required-forms'],
-    queryFn: () => readAll(base44.entities.FormTemplate, { is_active: true }, 'title'),
-    enabled: !!user?.email,
+  const statusJobId = activeEntry?.job_id || selectedJob;
+  const prestartQuery = useQuery({
+    queryKey: ['prestart-status', user?.email, statusJobId],
+    queryFn: async () => (await base44.functions.invoke('timeEntryCommand', {action: 'prestart_status', job_id: statusJobId || undefined})).data,
+    enabled: !!user?.email && !!statusJobId,
+    refetchInterval: 60000,
   });
-
-  // Forms assigned directly to this employee that are still pending
-  const { data: myAssignments = [] } = useQuery({
-    queryKey: ['clockin-assignments', user?.email],
-    queryFn: () => readAll(base44.entities.FormAssignment, { employee_email: user.email, status: { $in: ['pending', 'overdue'] } }, '-assigned_at'),
-    enabled: !!user?.email,
-  });
-
+  const myAssignments = prestartQuery.data?.assignments || [];
   const isAdmin = user?.role === 'admin';
 
   // Every company job is selectable, with assigned jobs highlighted.
@@ -99,15 +93,15 @@ export default function TimeClock() {
     email => String(email).toLowerCase() === String(user?.email || '').toLowerCase()
   );
 
-  // Only forms assigned directly to this employee block a shift. Induction and
-  // training forms are tasks to complete, not clock-in gates.
-  const myRequiredForms = myAssignments
-    .filter(a => ['pending', 'overdue'].includes(a.status))
-    .map(a => allForms.find(f => f.id === a.form_template_id))
-    .filter(f => f && f.form_type !== 'induction');
-
-  const requiredForms = myRequiredForms.filter(f => formTiming(f) === 'before_clockin');
-  const safetyForms = myRequiredForms.filter(f => formTiming(f) === 'after_clockin');
+  const requiredForms = prestartQuery.data?.before || [];
+  const safetyForms = activeEntry ? [...requiredForms, ...(prestartQuery.data?.after || [])] : [];
+  const promptedEntry = useRef('');
+  useEffect(() => {
+    if (activeEntry?.id && safetyForms.length && promptedEntry.current !== activeEntry.id) {
+      promptedEntry.current = activeEntry.id;
+      setShowSafetyForms(true);
+    }
+  }, [activeEntry?.id, safetyForms.length]);
 
   const distanceToSite = site && location ? distanceMetres(location, site) : null;
   const outsideSite = !!site && (distanceToSite === null || distanceToSite > site.radius);
@@ -187,11 +181,14 @@ export default function TimeClock() {
 
   const clockInMutation = useMutation({
     mutationFn: async (/** @type {any} */ input) => {
-      const { point, jobId } = input;
+      const { point, jobId, arrival } = input;
       const job = jobs.find(j => j.id === jobId);
       if (!job) throw new Error('Select the job you are working on first');
       return runTimeEntryCommand('clock_in', {
         job_id: jobId,
+        clock_in_source: arrival ? 'arrival' : 'manual',
+        location_accuracy: point?.accuracy,
+        location_captured_at: point?.capturedAt,
         job_title: job?.title || undefined,
         clock_in_lat: point?.lat ?? location?.lat,
         clock_in_lng: point?.lng ?? location?.lng,
@@ -200,6 +197,7 @@ export default function TimeClock() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['active-time-entry'] });
       queryClient.invalidateQueries({ queryKey: ['today-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['prestart-status'] });
       toast.success('Clocked in successfully');
       // Safety checks the admin wants during the shift open straight away. The
       // clock is already running, so nothing about pay waits on the form.
@@ -277,18 +275,34 @@ export default function TimeClock() {
         return;
       }
     }
-    clockInPointRef.current = { point, jobId };
-    if (requiredForms.length > 0) {
+    const arrival = typeof jobOverride === 'string';
+    clockInPointRef.current = { point, jobId, arrival };
+    let status;
+    try {
+      const response = await base44.functions.invoke('timeEntryCommand', {action: 'prestart_status', job_id: jobId});
+      status = response.data;
+      queryClient.setQueryData(['prestart-status', user?.email, jobId], status);
+    } catch {
+      toast.error('Pre-start requirements could not be loaded. Please try again.');
+      return;
+    }
+    if (!status.prestarts?.length) {
+      toast.error('Ask your administrator to assign a pre-start form for your position before clocking in.');
+      return;
+    }
+    const blockers = arrival ? (status.before || []).filter(f => f.form_type !== 'prestart') : (status.before || []);
+    if (blockers.length > 0) {
       // Employees must be onsite (location captured) to complete the pre-start check.
       // With tracking off and no site lock there is nothing to check against.
       if ((trackLocation || site) && !point) {
         toast.error('You must be onsite to complete the pre-start check. Enable location access and try again.');
         return;
       }
+      setClockInForms(blockers);
       setShowPreStartForms(true);
       return;
     }
-    clockInMutation.mutate({ point, jobId });
+    clockInMutation.mutate({ point, jobId, arrival });
   };
 
   // Finish clock-in once every required form has been submitted
@@ -315,6 +329,7 @@ export default function TimeClock() {
 
   return (
     <div className="max-w-lg mx-auto space-y-6">
+      {prestartQuery.isError && <p role="alert" className="text-destructive">Pre-start requirements could not be loaded. Retry before starting work.</p>}
       {/* Clock Display */}
       <div className="bg-card rounded-2xl border border-border p-8 text-center">
         <p className="text-sm text-muted-foreground font-medium uppercase tracking-wider">
@@ -371,9 +386,9 @@ export default function TimeClock() {
         <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 flex items-start gap-3">
           <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
           <div className="flex-1">
-            <p className="text-sm font-medium">Safety form due</p>
+            <p className="text-sm font-medium">Required pre-start / safety forms due</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {safetyForms.length} form{safetyForms.length > 1 ? 's' : ''} to complete. Your shift and pay keep running, and you can still clock out.
+              {safetyForms.length} form{safetyForms.length > 1 ? 's' : ''} to complete. Complete these now before starting work. Your shift keeps running.
             </p>
             <Button
               size="sm"
@@ -530,9 +545,9 @@ export default function TimeClock() {
       </div>
       {isAdmin && <AdminClockPanel />}
 
-      {showPreStartForms && requiredForms.length > 0 && (
+      {showPreStartForms && clockInForms.length > 0 && (
         <PreStartFormModal
-          forms={requiredForms}
+          forms={clockInForms}
           assignments={myAssignments}
           jobId={selectedJob || undefined}
           open={showPreStartForms}
@@ -551,10 +566,11 @@ export default function TimeClock() {
           onAllCompleted={() => {
             setShowSafetyForms(false);
             queryClient.invalidateQueries({ queryKey: ['clockin-assignments'] });
+            queryClient.invalidateQueries({ queryKey: ['prestart-status'] });
           }}
-          eyebrow="Safety Form"
+          eyebrow="Required after arrival clock-in"
           submitLabel="Submit"
-          doneMessage="Safety form completed."
+          doneMessage="Required checks completed."
         />
       )}
 
