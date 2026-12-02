@@ -10,8 +10,6 @@ import { toast } from 'sonner';
 import { Check } from 'lucide-react';
 import { POSITIONS } from '@/components/forms/IndustryTemplates';
 import { listDirectoryMembers, upsertDirectoryRecord } from '@/lib/employeeDirectory';
-import { logAudit } from '@/lib/auditLog';
-import { runOrganizationCommand } from '@/lib/organizations';
 
 const EMPTY = { full_name: '', email: '', user_level: '', phone: '', position: '', job_title: '' };
 
@@ -69,8 +67,6 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
         setSending(false);
         return;
       }
-      const me = await base44.auth.me().catch(() => null);
-
       const level = levels.find(l => l.value === form.user_level);
       const appRole = level?.is_admin ? 'admin' : 'user';
       const details = {
@@ -97,51 +93,39 @@ export default function InviteEmployeeModal({ open, onOpenChange, organizationId
         user_level: form.user_level,
       });
 
-      // Record the invitation on the organization every time, so this person is
-      // linked to this company when they sign in and is never asked to create one.
-      const org = await base44.entities.Organization.get(organizationId);
-      const pending = (org.pending_invites || []).filter(p => p.email?.toLowerCase() !== email);
-      await runOrganizationCommand('update', { changes: {
-        member_emails: [...new Set([...(org.member_emails || []), email])],
-        pending_invites: [...pending, {
+      // The server records the invitation on the organization and sends the
+      // platform invite, so one call decides the outcome.
+      let inviteResult = {};
+      try {
+        const response = await base44.functions.invoke('employeeCommand', {
+          action: 'invite',
           email,
-          full_name: form.full_name || existing?.full_name || '',
           role: appRole,
+          full_name: form.full_name || existing?.full_name || '',
           user_level: form.user_level,
           ...details,
-        is_active: true,
-        }],
-      } });
-
-      // Send the login invite last and keep the real reason if it fails
-      let inviteError = null;
-      try {
-        await base44.users.inviteUser(email, appRole);
+        });
+        inviteResult = response?.data || {};
       } catch (err) {
-        inviteError = err?.response?.data?.message || err?.message || 'The invitation service rejected the request.';
+        inviteResult = {
+          sent: false,
+          error: err?.response?.data?.error || err?.response?.data?.message || err?.message || 'The invitation service rejected the request.',
+        };
       }
 
       queryClient.invalidateQueries({ queryKey: ['employees'] });
       queryClient.invalidateQueries({ queryKey: ['org-seat-info', organizationId] });
       queryClient.invalidateQueries({ queryKey: ['org-seat-count', organizationId] });
-      await logAudit(organizationId, {
-        category: 'seats',
-        action: 'employee_invited',
-        detail: `${form.full_name || email} added to the team`,
-        target: email,
-        actor_email: me?.email,
-        actor_name: me?.full_name,
-        metadata: { role: appRole, user_level: form.user_level },
-      });
-      if (inviteError) {
-        setResult({
-          type: 'error',
-          message: `${email} is on your team list, but the invitation email was not sent: ${inviteError}`,
-        });
-        toast.error(`Invitation email not sent to ${email}`);
-      } else {
+
+      if (inviteResult.sent) {
         setResult({ type: 'success', message: `Invitation email sent to ${email}.` });
         toast.success(`Invitation sent to ${email}`);
+      } else {
+        setResult({
+          type: 'error',
+          message: `${email} is on your team list, but the invitation email was not sent: ${inviteResult.error || 'unknown reason'}`,
+        });
+        toast.error(`Invitation email not sent to ${email}`);
       }
     } catch (err) {
       const reason = err?.response?.data?.message || err?.message || 'Unknown error';
