@@ -34,6 +34,18 @@
     },
     "job_title": {
       "type": "string"
+    },
+    "reused_from_submission_id": {
+      "type": "string"
+    },
+    "no_new_hazards": {
+      "type": "boolean"
+    },
+    "question_snapshot": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
     }
   },
   "required": [

@@ -92,6 +92,17 @@
       ],
       "default": "pending",
       "description": "Employee answer to the shift-limit overtime reminder"
+    },
+    "clock_in_source": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "arrival"
+      ]
+    },
+    "prestart_pending": {
+      "type": "boolean",
+      "default": false
     }
   },
   "required": [

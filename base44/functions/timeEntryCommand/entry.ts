@@ -1,12 +1,11 @@
+import { prestartRequirements, validArrival } from '../../shared/prestart.ts';
 import { requireMembership } from '../../shared/membership.ts';
-import { readAll } from '../../shared/pagination.ts';
 import { closeTimeEntry } from '../../shared/timeCalculation.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 import { SHIFT_LIMIT_HOURS } from '../../shared/shiftLimits.ts';
 import { writeAudit } from '../../shared/audit.ts';
 import { isWorkspaceReadOnly } from '../../shared/access.ts';
 import { clockInSiteError } from '../../shared/geofence.ts';
-import { formTiming } from '../../shared/formTiming.ts';
 
 const MANAGER_ROLES = new Set(['admin', 'operations_manager', 'supervisor']);
 const MAX_SHIFT_HOURS = 24;
@@ -29,31 +28,6 @@ function boundedNumber(value: unknown, min: number, max: number, fallback = 0): 
   return Math.min(max, Math.max(min, finiteNumber(value, fallback)));
 }
 
-// How many forms an employee still owes for this point in the shift.
-async function outstandingForms(
-  svc: any,
-  organizationId: string,
-  employeeEmail: string,
-  timing: 'before_clockin' | 'after_clockin',
-): Promise<number> {
-  const assignments = await readAll(svc.entities.FormAssignment, {
-    organization_id: organizationId,
-    employee_email: String(employeeEmail || '').toLowerCase(),
-    status: { $in: ['pending', 'overdue'] },
-  });
-  if (!assignments.length) return 0;
-  const templates = await readAll(svc.entities.FormTemplate, { organization_id: organizationId });
-  const matching = new Set(
-    templates
-      .filter((template: any) =>
-        template.is_active !== false
-        && template.form_type !== 'induction'
-        && formTiming(template) === timing)
-      .map((template: any) => template.id),
-  );
-  return assignments.filter((item: any) => matching.has(item.form_template_id)).length;
-}
-
 function coordinates(body: any, prefix: 'clock_in' | 'clock_out') {
   const lat = Number(body?.[`${prefix}_lat`]);
   const lng = Number(body?.[`${prefix}_lng`]);
@@ -73,6 +47,13 @@ export default async function (req: Request): Promise<Response> {
     const isManager = MANAGER_ROLES.has(user.role);
     const svc = base44.asServiceRole;
     await requireMembership(svc, user);
+
+    if (action === 'prestart_status') {
+      const org = await svc.entities.Organization.get(user.organization_id);
+      const job = body.job_id ? await svc.entities.Job.get(body.job_id) : null;
+      if (job && job.organization_id !== org.id) return fail('Job not found', 404);
+      return Response.json(await prestartRequirements(svc, org, user.email.toLowerCase(), job));
+    }
 
     const getEntry = async () => {
       if (!body.entry_id) throw new Error('Entry ID is required');
@@ -128,16 +109,14 @@ export default async function (req: Request): Promise<Response> {
         const siteError = clockInSiteError(settings, body.clock_in_lat, body.clock_in_lng);
         if (siteError) return fail(siteError, 409);
 
-        // Mandatory start-of-shift forms are enforced here as well as in the screen,
-        // so a shift cannot begin without the safety check the workspace requires.
-        const outstanding = await outstandingForms(svc, user.organization_id, employeeEmail, 'before_clockin');
-        if (outstanding) {
-          return fail(
-            `${outstanding} required form${outstanding > 1 ? 's' : ''} must be completed before clocking in`,
-            409,
-          );
-        }
       }
+      const requirements = await prestartRequirements(svc, organization, employeeEmail, job);
+      if (!requirements.prestarts.length) return fail('A pre-start form must be configured for your position or assigned to you before clock-in. Ask your administrator to assign one.', 409);
+      const arrival = body.clock_in_source === 'arrival';
+      if (arrival && (actingForAnother || !validArrival(job, body, employeeEmail))) return fail('A fresh, accurate location inside the enabled job radius is required for arrival clock-in', 409);
+      // Only pre-starts may follow a validated arrival clock-in; other before-shift requirements remain gates.
+      const blockers = arrival ? requirements.before.filter((f: any) => f.form_type !== 'prestart') : requirements.before;
+      if (blockers.length) return fail(blockers.length + ' required form(s) must be completed before clocking in', 409);
 
       const entry = await svc.entities.TimeEntry.create({
         organization_id: user.organization_id,
@@ -145,6 +124,8 @@ export default async function (req: Request): Promise<Response> {
         employee_name: employeeName,
         clock_in: new Date().toISOString(),
         status: 'active',
+        clock_in_source: arrival ? 'arrival' : 'manual',
+        prestart_pending: arrival && requirements.before.some((f: any) => f.form_type === 'prestart'),
         ...(job ? { job_id: job.id, job_title: job.title } : {}),
         ...coordinates(body, 'clock_in'),
       });
