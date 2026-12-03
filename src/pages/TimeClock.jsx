@@ -22,7 +22,6 @@ import ShiftTrackingStatus from '@/components/timeclock/ShiftTrackingStatus';
 import { clockInSite, distanceMetres } from '@/lib/geo';
 import JobArrivalPrompt from '@/components/timeclock/JobArrivalPrompt';
 import LocationStatusCard from '@/components/timeclock/LocationStatusCard';
-import ManualLocationDialog from '@/components/timeclock/ManualLocationDialog';
 import { jobArrivalSite, ARRIVAL_FRESH_MS } from '@/lib/jobArrival';
 
 export default function TimeClock() {
@@ -30,9 +29,8 @@ export default function TimeClock() {
   const { consentGiven, saveConsent } = useLocationConsent();
   const orgState = useOrganization(user);
   const settings = orgState.settings;
-  // GPS enforcement is a workspace rule that covers every employee. Consent only
-  // decides whether the device position may be read; when it is off, or the device
-  // cannot provide a fix, the employee enters their location by hand instead.
+  // GPS enforcement is a workspace rule that covers every employee. When it is
+  // enabled, clock-in requires a fresh position from the employee's own device.
   const gpsRequired = !!settings.capture_gps;
   const canUseGps = consentGiven && gpsRequired;
   const trackLocation = canUseGps;
@@ -43,13 +41,11 @@ export default function TimeClock() {
   const [jobPickerOpen, setJobPickerOpen] = useState(false);
   const [location, setLocation] = useState(null);
   const [gpsError, setGpsError] = useState('');
-  const [showManualLocation, setShowManualLocation] = useState(false);
   const [showPreStartForms, setShowPreStartForms] = useState(false);
   const [clockInForms, setClockInForms] = useState([]);
   const [showSafetyForms, setShowSafetyForms] = useState(false);
   const [showDailyReport, setShowDailyReport] = useState(false);
   const clockInPointRef = useRef(null);
-  const pendingClockInRef = useRef(null);
   const queryClient = useQueryClient();
 
   // Live clock
@@ -304,11 +300,10 @@ export default function TimeClock() {
     const arrival = typeof jobOverride === 'string';
     const fresh = (canUseGps || site || arrival) ? await refreshPosition() : null;
     const point = fresh || location;
-    // GPS enforcement: without a device fix the employee enters their location by
-    // hand, so no shift ever starts with an empty position.
+    // Enforced GPS means a fresh device fix is mandatory. A typed address or
+    // a cached position cannot be used as a substitute.
     if (gpsRequired && !fresh) {
-      pendingClockInRef.current = { jobId, arrival };
-      setShowManualLocation(true);
+      toast.error('A fresh GPS location is required. Turn on precise location access and try again.');
       return;
     }
     const metres = point && site ? distanceMetres(point, site) : null;
@@ -330,14 +325,6 @@ export default function TimeClock() {
       }
     }
     await beginClockIn({ jobId, arrival, point, source: fresh ? 'gps' : undefined });
-  };
-
-  const handleManualLocationConfirm = (manualPoint) => {
-    const pending = pendingClockInRef.current;
-    pendingClockInRef.current = null;
-    setShowManualLocation(false);
-    if (!pending) return;
-    beginClockIn({ ...pending, point: manualPoint, source: 'manual' });
   };
 
   // Finish clock-in once every required form has been submitted
@@ -609,12 +596,6 @@ export default function TimeClock() {
         )}
       </div>
       {isAdmin && <AdminClockPanel />}
-
-      <ManualLocationDialog
-        open={showManualLocation}
-        onOpenChange={setShowManualLocation}
-        onConfirm={handleManualLocationConfirm}
-      />
 
       {showPreStartForms && clockInForms.length > 0 && (
         <PreStartFormModal
