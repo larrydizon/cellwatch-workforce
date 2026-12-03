@@ -59,6 +59,19 @@ export function applyBranding(org) {
   else root.style.removeProperty('--chart-2');
 }
 
+export const APPEARANCE_STORAGE_KEY = 'cellwatch-appearance';
+
+export function getAppearancePreference(fallback = 'dark') {
+  const saved = window.localStorage?.getItem(APPEARANCE_STORAGE_KEY);
+  return ['light', 'dark', 'system'].includes(saved) ? saved : fallback;
+}
+
+export function setAppearancePreference(mode) {
+  if (['light', 'dark', 'system'].includes(mode)) {
+    window.localStorage?.setItem(APPEARANCE_STORAGE_KEY, mode);
+  }
+}
+
 // The workspace default is the app's dark look; "system" follows the device.
 export function isDarkAppearance(mode) {
   if (mode === 'light') return false;
