@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import useLiveNotifications from '@/hooks/useLiveNotifications';
 import CompanyLogo from './CompanyLogo';
+import ThemeSwitcher from './ThemeSwitcher';
 
 export default function TopBar({ user, onMobileMenuOpen, org }) {
   const { data: notifications = [] } = useQuery({
@@ -42,6 +43,7 @@ export default function TopBar({ user, onMobileMenuOpen, org }) {
       </div>
 
       <div className="flex items-center gap-2">
+        <ThemeSwitcher defaultAppearance={org?.appearance || 'dark'} />
         {ownerStatus?.is_platform_owner && (
           <Link
             to="/owner-console"
