@@ -157,12 +157,29 @@ test('clock-in requires a job for workers, owners and manager-assisted shifts',a
  }
 });
 
+test('GPS enforcement rejects manual, missing and manager-assisted clock-ins',async()=>{
+ const setup=(actor='worker')=>{
+  const f=fixture(actor,{Job:[{id:'job',organization_id:'a',title:'Install cabling'}]});
+  f.data.FormTemplate=[{id:'pre',organization_id:'a',form_type:'prestart',is_active:true,questions:[]}];
+  f.data.FormSubmission=[{id:'done',organization_id:'a',form_template_id:'pre',employee_email:'worker@a.test',job_id:'job',submitted_at:new Date().toISOString(),safe_to_start:true}];
+  return f;
+ };
+ const validGps={clock_in_lat:-36.85,clock_in_lng:174.76,clock_in_location_source:'gps',location_accuracy:5,location_captured_at:Date.now()};
+ assert.equal((await setup().invoke('timeEntryCommand',{action:'clock_in',job_id:'job',...validGps})).status,200);
+ assert.equal((await setup().invoke('timeEntryCommand',{action:'clock_in',job_id:'job',...validGps,clock_in_location_source:'manual'})).status,409);
+ assert.equal((await setup().invoke('timeEntryCommand',{action:'clock_in',job_id:'job'})).status,409);
+ const manager=await setup('boss').invoke('timeEntryCommand',{action:'admin_clock_in',employee_email:'worker@a.test',job_id:'job',...validGps});
+ assert.equal(manager.status,409);assert.match(manager.body.error,/own device/);
+});
+
 test('clock-in accepts unassigned company jobs, requires selection and rejects other companies',async()=>{
  for(const action of ['clock_in','admin_clock_in']){
   const f=fixture(action==='clock_in'?'worker':'boss',{Job:[{id:'job',organization_id:'a',title:'Install cabling',assigned_workers:['someone-else@a.test'],open_to_all:false}]});
   f.data.FormTemplate=[{id:'pre',organization_id:'a',form_type:'prestart',is_active:true,questions:[]}];
   f.data.FormSubmission=[{id:'pre-done',organization_id:'a',form_template_id:'pre',employee_email:'worker@a.test',job_id:'job',submitted_at:new Date().toISOString(),safe_to_start:true}];
-  const result=await f.invoke('timeEntryCommand',{action,employee_email:'worker@a.test',job_id:'job'});
+  if(action==='admin_clock_in') f.data.Organization[0].settings={capture_gps:false};
+  const gps=action==='clock_in'?{clock_in_lat:-36.85,clock_in_lng:174.76,clock_in_location_source:'gps',location_accuracy:5,location_captured_at:Date.now()}:{};
+  const result=await f.invoke('timeEntryCommand',{action,employee_email:'worker@a.test',job_id:'job',...gps});
   assert.equal(result.status,200);
   assert.equal(result.body.entry.job_id,'job');
   assert.equal(result.body.entry.job_title,'Install cabling');
@@ -300,14 +317,14 @@ function readyAnswers(f, overrides={}) {
 }
 test('manual and manager clock-in require today safe pre-start for selected job', async()=>{
  for(const actor of ['worker','boss']){
- const f=prestartFixture(actor);const action=actor==='worker'?'clock_in':'admin_clock_in';
+ const f=prestartFixture(actor);f.data.Organization[0].settings={capture_gps:false};const action=actor==='worker'?'clock_in':'admin_clock_in';
  assert.equal((await f.invoke('timeEntryCommand',{action,job_id:'job',employee_email:'worker@a.test'})).status,409);
  f.data.FormSubmission=[{id:'done',organization_id:'a',employee_email:'worker@a.test',form_template_id:'pre',job_id:'job',submitted_at:new Date().toISOString(),safe_to_start:true}];
  assert.equal((await f.invoke('timeEntryCommand',{action,job_id:'job',employee_email:'worker@a.test'})).status,200);
  }
 });
 test('arrival clocks in first only with fresh accurate in-radius assigned location', async()=>{
- const body={action:'clock_in',job_id:'job',clock_in_source:'arrival',clock_in_lat:-36.85,clock_in_lng:174.76,location_accuracy:5,location_captured_at:Date.now()};
+ const body={action:'clock_in',job_id:'job',clock_in_source:'arrival',clock_in_location_source:'gps',clock_in_lat:-36.85,clock_in_lng:174.76,location_accuracy:5,location_captured_at:Date.now()};
  const f=prestartFixture();const result=await f.invoke('timeEntryCommand',body);
  assert.equal(result.status,200);assert.equal(result.body.entry.prestart_pending,true);
  const status=await f.invoke('timeEntryCommand',{action:'prestart_status',job_id:'job'});
