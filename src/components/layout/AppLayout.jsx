@@ -13,7 +13,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Calendar, Briefcase, Clock,
-  FileText, MessageSquare, Settings, Bell, UmbrellaOff, LayoutGrid, ClipboardList, CreditCard, User as UserIcon, MapPin, Building2
+  FileText, MessageSquare, Settings, Bell, UmbrellaOff, ClipboardList, CreditCard, User as UserIcon, MapPin, Building2
 } from 'lucide-react';
 import useShiftReminders from '@/hooks/useShiftReminders';
 import useAutoClockOut from '@/hooks/useAutoClockOut';
@@ -30,7 +30,6 @@ import useBranding from '@/hooks/useBranding';
 
 const mobileNavItems = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
-  { label: 'Admin View', icon: LayoutGrid, path: '/admin-overview', adminOnly: true },
   { label: 'Employees', icon: Users, path: '/employees', ownerOnly: true },
   { label: 'My Profile', icon: UserIcon, path: '/profile' },
   { label: 'Schedule', icon: Calendar, path: '/schedule' },
@@ -39,8 +38,7 @@ const mobileNavItems = [
   { label: 'Location History', icon: MapPin, path: '/location-history' },
   { label: 'Timesheets', icon: FileText, path: '/timesheets' },
   { label: 'Leave', icon: UmbrellaOff, path: '/leave' },
-  { label: 'Forms', icon: ClipboardList, path: '/forms', adminOnly: true },
-  { label: 'My Forms', icon: ClipboardList, path: '/my-forms' },
+  { label: 'Forms', icon: ClipboardList, path: '/forms' },
   { label: 'Chat', icon: MessageSquare, path: '/chat' },
   { label: 'Notifications', icon: Bell, path: '/notifications' },
   { label: 'Billing', icon: CreditCard, path: '/billing' },
