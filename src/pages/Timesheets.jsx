@@ -12,6 +12,9 @@ import { toast } from 'sonner';
 import { exportPayrollCSV } from '@/lib/payrollExport';
 import { escapeCsv } from '@/lib/csv';
 import AdjustTimeEntryModal from '@/components/timesheets/AdjustTimeEntryModal';
+import TimesheetKanban from '@/components/timesheets/TimesheetKanban';
+import EmployeeTimesheetModal from '@/components/timesheets/EmployeeTimesheetModal';
+import JobTimesheetModal from '@/components/timesheets/JobTimesheetModal';
 import { runTimeEntryCommand } from '@/lib/timeEntries';
 
 const statusBadge = {
@@ -28,6 +31,10 @@ export default function Timesheets() {
   const [filter, setFilter] = useState('all');
   const [exportingPayroll, setExportingPayroll] = useState(false);
   const [adjusting, setAdjusting] = useState(null);
+  const [view, setView] = useState('list');
+  const [groupBy, setGroupBy] = useState('employee');
+  const [employeeModal, setEmployeeModal] = useState(null);
+  const [jobModal, setJobModal] = useState(null);
   const queryClient = useQueryClient();
 
   const isAdmin = ['admin', 'operations_manager', 'supervisor'].includes(user?.role);
@@ -156,15 +163,66 @@ export default function Timesheets() {
         </div>
       </div>
 
-      <Tabs value={filter} onValueChange={setFilter}>
-        <TabsList>
-          <TabsTrigger value="all">All</TabsTrigger>
-          <TabsTrigger value="pending_approval">Pending</TabsTrigger>
-          <TabsTrigger value="approved">Approved</TabsTrigger>
-          <TabsTrigger value="rejected">Rejected</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Tabs value={filter} onValueChange={setFilter}>
+          <TabsList>
+            <TabsTrigger value="all">All</TabsTrigger>
+            <TabsTrigger value="pending_approval">Pending</TabsTrigger>
+            <TabsTrigger value="approved">Approved</TabsTrigger>
+            <TabsTrigger value="rejected">Rejected</TabsTrigger>
+          </TabsList>
+        </Tabs>
 
+        <div className="flex flex-wrap items-center gap-2">
+          {view === 'kanban' && (
+            <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
+              <button
+                type="button"
+                onClick={() => setGroupBy('employee')}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all ${groupBy === 'employee' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+              >
+                By employee
+              </button>
+              <button
+                type="button"
+                onClick={() => setGroupBy('job')}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all ${groupBy === 'job' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+              >
+                By job
+              </button>
+            </div>
+          )}
+          <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
+            <button
+              type="button"
+              onClick={() => setView('list')}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all ${view === 'list' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('kanban')}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all ${view === 'kanban' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              Kanban
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {view === 'kanban' ? (
+        <TimesheetKanban
+          entries={entries}
+          groupBy={groupBy}
+          isAdmin={isAdmin}
+          onApprove={(id) => approveMutation.mutate(id)}
+          onReject={(id) => rejectMutation.mutate(id)}
+          onAdjust={setAdjusting}
+          onSelectEmployee={(entry) => setEmployeeModal({ email: entry.employee_email, name: entry.employee_name || entry.employee_email })}
+          onSelectJob={(entry) => setJobModal({ id: entry.job_id || '', title: entry.job_title || 'No job' })}
+        />
+      ) : (
       <div className="space-y-6">
         {Object.entries(grouped).sort(([a], [b]) => b.localeCompare(a)).map(([date, dayEntries]) => (
           <div key={date}>
@@ -232,11 +290,30 @@ export default function Timesheets() {
           </div>
         )}
       </div>
+      )}
 
       <AdjustTimeEntryModal
         entry={adjusting}
         open={!!adjusting}
         onOpenChange={(open) => !open && setAdjusting(null)}
+      />
+
+      <EmployeeTimesheetModal
+        open={!!employeeModal}
+        onOpenChange={(open) => !open && setEmployeeModal(null)}
+        user={user}
+        member={employeeModal}
+      />
+
+      <JobTimesheetModal
+        open={!!jobModal}
+        onOpenChange={(open) => !open && setJobModal(null)}
+        job={jobModal}
+        entries={entries}
+        onSelectEmployee={(member) => {
+          setJobModal(null);
+          setEmployeeModal(member);
+        }}
       />
     </div>
   );
