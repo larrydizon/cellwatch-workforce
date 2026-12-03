@@ -108,18 +108,32 @@ export default async function (req: Request): Promise<Response> {
       }
 
       const clockInPoint: any = coordinates(body, 'clock_in');
-      const locationSource = body.clock_in_location_source === 'manual' ? 'manual' : 'gps';
+      const locationSource = body.clock_in_location_source === 'gps' ? 'gps' : 'manual';
+
+      // GPS enforcement covers every employee. A manager-assisted clock-in would
+      // capture the manager's device, not the employee's, so it cannot satisfy
+      // the rule. The employee must start the shift from their own device.
+      if (captureGps && actingForAnother) {
+        return fail('GPS enforcement is on. This employee must clock in from their own device so their location can be verified.', 409);
+      }
 
       if (!actingForAnother) {
         // Clock-in can be locked to the workspace site.
         const siteError = clockInSiteError(settings, body.clock_in_lat, body.clock_in_lng);
         if (siteError) return fail(siteError, 409);
 
-        // GPS enforcement is a workspace rule covering every employee: a position
-        // must be recorded, either from the device fix or from the location the
-        // employee entered by hand when the device could not provide one.
-        if (captureGps && clockInPoint.clock_in_lat === undefined) {
-          return fail('Location is required to clock in. Turn on device location and try again, or enter your location manually.', 409);
+        if (captureGps) {
+          const capturedAt = Number(body.location_captured_at);
+          const accuracy = Number(body.location_accuracy);
+          const freshGps = locationSource === 'gps'
+            && clockInPoint.clock_in_lat !== undefined
+            && Number.isFinite(capturedAt)
+            && Math.abs(Date.now() - capturedAt) <= 2 * 60 * 1000
+            && Number.isFinite(accuracy)
+            && accuracy >= 0;
+          if (!freshGps) {
+            return fail('A fresh device GPS location is required to clock in. Turn on precise location access and try again.', 409);
+          }
         }
       }
       const requirements = await prestartRequirements(svc, organization, employeeEmail, job);
