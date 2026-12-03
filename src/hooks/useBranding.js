@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { applyAppearance, applyBranding } from '@/lib/branding';
+import { applyAppearance, applyBranding, getAppearancePreference } from '@/lib/branding';
 
 // Keeps the signed-in app in step with the workspace's saved brand colours and
 // appearance choice.
@@ -9,8 +9,9 @@ export default function useBranding(org) {
   const brandAccent = org?.brand_accent || '';
 
   useEffect(() => {
-    applyAppearance(appearance);
-    if (appearance !== 'system') return;
+    const preference = getAppearancePreference(appearance);
+    applyAppearance(preference);
+    if (preference !== 'system') return;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const handler = () => applyAppearance('system');
     media.addEventListener?.('change', handler);
