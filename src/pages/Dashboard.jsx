@@ -15,6 +15,7 @@ import AutomatedActionsPanel from '@/components/home/AutomatedActionsPanel';
 import QuickTogglesPanel from '@/components/home/QuickTogglesPanel';
 import AuditFeed from '@/components/audit/AuditFeed';
 import InviteEmployeeModal from '@/components/employees/InviteEmployeeModal';
+import WorkforceCalendar from '@/components/calendar/WorkforceCalendar';
 import useOrganization from '@/hooks/useOrganization';
 
 export default function Dashboard() {
@@ -194,6 +195,8 @@ export default function Dashboard() {
           <TodayJobsList jobs={myAssignedJobs} />
         </div>
       </div>
+
+      <WorkforceCalendar user={user} fixedMemberEmail={user?.email} title="My Schedule & Clock-ins" />
     </div>
   );
 }

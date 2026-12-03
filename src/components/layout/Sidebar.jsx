@@ -14,7 +14,7 @@ const navItems = [
   { label: 'AI Assistant', icon: Sparkles, path: '/assistant', opsOnly: true },
   { label: 'Employees', icon: Users, path: '/employees', ownerOnly: true },
   { label: 'My Profile', icon: UserIcon, path: '/profile' },
-  { label: 'Schedule', icon: Calendar, path: '/schedule' },
+  { label: 'Workforce Calendar', icon: Calendar, path: '/schedule' },
   { label: 'Jobs', icon: Briefcase, path: '/jobs' },
   { label: 'Time Clock', icon: Clock, path: '/time-clock' },
   { label: 'Location History', icon: MapPin, path: '/location-history' },

@@ -35,6 +35,7 @@ export default function WorkforceCalendar({ user, members = [], jobs = [], fixed
       return response.data;
     },
     enabled: !!user?.email,
+    refetchInterval: 60000,
   });
 
   const shifts = data?.shifts || [];

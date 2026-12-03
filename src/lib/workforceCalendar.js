@@ -11,10 +11,15 @@ export const PRESENCE = {
 export const emailKey = (value) => String(value || '').trim().toLowerCase();
 
 export function entryHours(entry) {
-  if (!entry) return 0;
-  if (typeof entry.total_hours === 'number') return entry.total_hours;
-  if (!entry.clock_in || !entry.clock_out) return 0;
-  return Math.max(0, moment(entry.clock_out).diff(moment(entry.clock_in), 'minutes')) / 60;
+  if (!entry?.clock_in) return 0;
+  if (entry.clock_out) {
+    if (typeof entry.total_hours === 'number' && entry.total_hours > 0) return entry.total_hours;
+    return Math.max(0, moment(entry.clock_out).diff(moment(entry.clock_in), 'minutes')) / 60;
+  }
+  // Still on the clock: show the hours worked so far.
+  return entry.status === 'active'
+    ? Math.max(0, moment().diff(moment(entry.clock_in), 'minutes')) / 60
+    : 0;
 }
 
 export function shiftHours(shift) {
@@ -66,8 +71,9 @@ export function buildDayRows({ day, shifts = [], entries = [], memberEmail = '' 
     .sort((a, b) => moment(a.start_time).valueOf() - moment(b.start_time).valueOf());
 
   // A shift that started yesterday and is still running belongs to today too.
+  const stillRunning = (entry) => entry.status === 'active' && day.isSame(moment(), 'day');
   const dayEntries = entries
-    .filter((e) => belongs(e.employee_email) && (onDay(e.clock_in) || e.status === 'active'))
+    .filter((e) => belongs(e.employee_email) && (onDay(e.clock_in) || stillRunning(e)))
     .sort((a, b) => moment(a.clock_in).valueOf() - moment(b.clock_in).valueOf());
 
   const used = new Set();
