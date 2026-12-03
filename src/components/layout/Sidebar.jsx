@@ -3,14 +3,13 @@ import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Calendar, Briefcase, Clock,
   FileText, MessageSquare, Settings, ChevronLeft, ChevronRight,
-  ClipboardList, Bell, UmbrellaOff, LayoutGrid, CreditCard, DollarSign, User as UserIcon, ClipboardCheck, ScrollText, MapPin, Building2, Sparkles
+  ClipboardList, Bell, UmbrellaOff, CreditCard, DollarSign, User as UserIcon, ClipboardCheck, ScrollText, MapPin, Building2, Sparkles
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import CompanyLogo from './CompanyLogo';
 
 const navItems = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
-  { label: 'Admin View', icon: LayoutGrid, path: '/admin-overview', adminOnly: true },
   { label: 'AI Assistant', icon: Sparkles, path: '/assistant', opsOnly: true },
   { label: 'Employees', icon: Users, path: '/employees', ownerOnly: true },
   { label: 'My Profile', icon: UserIcon, path: '/profile' },
@@ -22,8 +21,7 @@ const navItems = [
   { label: 'Daily Reports', icon: ClipboardCheck, path: '/daily-reports' },
   { label: 'Payroll', icon: DollarSign, path: '/payroll', adminOnly: true },
   { label: 'Leave', icon: UmbrellaOff, path: '/leave' },
-  { label: 'Forms', icon: ClipboardList, path: '/forms', adminOnly: true },
-  { label: 'My Forms', icon: ClipboardList, path: '/my-forms' },
+  { label: 'Forms', icon: ClipboardList, path: '/forms' },
   { label: 'Chat', icon: MessageSquare, path: '/chat' },
   { label: 'Notifications', icon: Bell, path: '/notifications' },
   { label: 'Billing', icon: CreditCard, path: '/billing' },
