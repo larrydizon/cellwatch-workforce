@@ -1,6 +1,7 @@
 import { requireMembership } from '../../shared/membership.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 import { writeAudit } from '../../shared/audit.ts';
+import { cleanAddress, geocodeAddress } from '../../shared/geocode.ts';
 
 // Trail readings are written only by this endpoint: the browser asks, the server
 // decides whether the caller actually owns an open shift before anything is stored.
@@ -41,7 +42,7 @@ export default async function (req: Request): Promise<Response> {
       if (entry.status !== 'active') return fail('Time entry is not active', 409);
 
       const org: any = await svc.entities.Organization.get(user.organization_id).catch(() => null);
-      if (!org?.settings?.capture_gps) return fail('Location capture is switched off for this workspace', 409);
+      if (org?.settings?.capture_gps === false) return fail('Location capture is switched off for this workspace', 409);
 
       const employee: any = listItems(
         await svc.entities.Employee.filter(
@@ -63,6 +64,19 @@ export default async function (req: Request): Promise<Response> {
         captured_at: new Date().toISOString(),
       });
       return Response.json({ point });
+    }
+
+    // Any member may look up an address: it is the fallback when the device
+    // cannot provide a position for a GPS-enforced clock-in.
+    if (action === 'geocode') {
+      const address = cleanAddress(body.address);
+      if (address.length < 5 || address.length > 300) return fail('Enter a street address, town or place');
+      try {
+        const matches = await geocodeAddress(address, user.organization_id + ':clock-in');
+        return Response.json({ matches });
+      } catch (error: any) {
+        return fail(error?.message || 'Could not look up this address', error?.status || 503);
+      }
     }
 
     if (!isManager) return fail('Manager access required', 403);

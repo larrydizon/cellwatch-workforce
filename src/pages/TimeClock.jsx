@@ -21,27 +21,35 @@ import usePresenceChecks from '@/hooks/usePresenceChecks';
 import ShiftTrackingStatus from '@/components/timeclock/ShiftTrackingStatus';
 import { clockInSite, distanceMetres } from '@/lib/geo';
 import JobArrivalPrompt from '@/components/timeclock/JobArrivalPrompt';
+import LocationStatusCard from '@/components/timeclock/LocationStatusCard';
+import ManualLocationDialog from '@/components/timeclock/ManualLocationDialog';
 import { jobArrivalSite, ARRIVAL_FRESH_MS } from '@/lib/jobArrival';
 
 export default function TimeClock() {
   const { user } = /** @type {{ user: any }} */ (useOutletContext());
-  const { consentGiven } = useLocationConsent();
+  const { consentGiven, saveConsent } = useLocationConsent();
   const orgState = useOrganization(user);
-  // Nothing location-related runs without one-time consent, and never when the
-  // workspace has switched GPS capture off.
-  const trackLocation = consentGiven && orgState.settings.capture_gps;
   const settings = orgState.settings;
+  // GPS enforcement is a workspace rule that covers every employee. Consent only
+  // decides whether the device position may be read; when it is off, or the device
+  // cannot provide a fix, the employee enters their location by hand instead.
+  const gpsRequired = !!settings.capture_gps;
+  const canUseGps = consentGiven && gpsRequired;
+  const trackLocation = canUseGps;
   // The admin can lock clock-in to the workspace site
   const site = clockInSite(settings);
   const [currentTime, setCurrentTime] = useState(moment());
   const [selectedJob, setSelectedJob] = useState('');
   const [jobPickerOpen, setJobPickerOpen] = useState(false);
   const [location, setLocation] = useState(null);
+  const [gpsError, setGpsError] = useState('');
+  const [showManualLocation, setShowManualLocation] = useState(false);
   const [showPreStartForms, setShowPreStartForms] = useState(false);
   const [clockInForms, setClockInForms] = useState([]);
   const [showSafetyForms, setShowSafetyForms] = useState(false);
   const [showDailyReport, setShowDailyReport] = useState(false);
   const clockInPointRef = useRef(null);
+  const pendingClockInRef = useRef(null);
   const queryClient = useQueryClient();
 
   // Live clock
@@ -53,13 +61,17 @@ export default function TimeClock() {
   // Get initial location once — the browser permission is only ever requested
   // after the employee has consented.
   useEffect(() => {
-    // A site lock needs a position even when live tracking is switched off
-    if ((!trackLocation && !site) || !navigator.geolocation) return;
+    // A site lock or GPS enforcement needs a position even when live tracking is off
+    if ((!canUseGps && !site) || !navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
-      (pos) => setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => {}
+      (pos) => {
+        setGpsError('');
+        setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      },
+      () => setGpsError('Device location is unavailable. Turn on location services for this app.'),
+      { enableHighAccuracy: true, timeout: 15000 }
     );
-  }, [trackLocation, site?.lat, site?.lng]);
+  }, [canUseGps, site?.lat, site?.lng]);
 
   const { data: activeEntry, isLoading: activeEntryLoading } = useQuery({
     queryKey: ['active-time-entry', user?.email],
@@ -181,12 +193,14 @@ export default function TimeClock() {
 
   const clockInMutation = useMutation({
     mutationFn: async (/** @type {any} */ input) => {
-      const { point, jobId, arrival } = input;
+      const { point, jobId, arrival, source } = input;
       const job = jobs.find(j => j.id === jobId);
       if (!job) throw new Error('Select the job you are working on first');
       return runTimeEntryCommand('clock_in', {
         job_id: jobId,
         clock_in_source: arrival ? 'arrival' : 'manual',
+        clock_in_location_source: source,
+        clock_in_location_label: point?.label,
         location_accuracy: point?.accuracy,
         location_captured_at: point?.capturedAt,
         job_title: job?.title || undefined,
@@ -231,52 +245,27 @@ export default function TimeClock() {
   // Fresh reading at the moment of clock-in, so a stale position cannot pass the site lock
   const refreshPosition = () => new Promise((resolve) => {
     if (!navigator.geolocation) {
-      resolve(location);
+      setGpsError('This device cannot share a location.');
+      resolve(null);
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const next = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, capturedAt: pos.timestamp };
         setLocation(next);
+        setGpsError('');
         resolve(next);
       },
-      () => resolve(location),
+      () => {
+        setGpsError('Device location is unavailable. Turn on location services for this app.');
+        resolve(null);
+      },
       { enableHighAccuracy: true, timeout: 15000 }
     );
   });
 
-  const handleClockInClick = async (jobOverride) => {
-    const jobId = typeof jobOverride === 'string' ? jobOverride : selectedJob;
-    if (!jobs.some(job => job.id === jobId)) {
-      setJobPickerOpen(true);
-      toast.error(jobs.length ? 'Select the job you are working on first' : 'No jobs are available. Ask your admin to create a job before clocking in.');
-      return;
-    }
-    setSelectedJob(jobId);
-    let point = location;
-    if (site || typeof jobOverride === 'string') {
-      point = await refreshPosition();
-      const metres = point && site ? distanceMetres(point, site) : null;
-      if (site && metres === null) {
-        toast.error(`Turn on location access so we can confirm you are at ${site.label}`);
-        return;
-      }
-      if (site && metres > site.radius) {
-        toast.error(`You are ${Math.round(metres)} m from ${site.label}. Clock in within ${site.radius} m of the site.`);
-        return;
-      }
-    }
-    if (typeof jobOverride === 'string') {
-      const arrivalSite = jobArrivalSite(jobs.find(job => job.id === jobId));
-      if (!point || !arrivalSite || !Number.isFinite(point.capturedAt)
-        || Date.now() - point.capturedAt > ARRIVAL_FRESH_MS || !Number.isFinite(point.accuracy)
-        || distanceMetres(point, arrivalSite) + point.accuracy > arrivalSite.radius) {
-        toast.error('Confirm your location inside this job’s radius before using the arrival prompt.');
-        return;
-      }
-    }
-    const arrival = typeof jobOverride === 'string';
-    clockInPointRef.current = { point, jobId, arrival };
+  const beginClockIn = async ({ jobId, arrival, point, source }) => {
+    clockInPointRef.current = { point, jobId, arrival, source };
     let status;
     try {
       const response = await base44.functions.invoke('timeEntryCommand', {action: 'prestart_status', job_id: jobId});
@@ -293,8 +282,7 @@ export default function TimeClock() {
     const blockers = arrival ? (status.before || []).filter(f => f.form_type !== 'prestart') : (status.before || []);
     if (blockers.length > 0) {
       // Employees must be onsite (location captured) to complete the pre-start check.
-      // With tracking off and no site lock there is nothing to check against.
-      if ((trackLocation || site) && !point) {
+      if ((gpsRequired || site) && !point) {
         toast.error('You must be onsite to complete the pre-start check. Enable location access and try again.');
         return;
       }
@@ -302,7 +290,54 @@ export default function TimeClock() {
       setShowPreStartForms(true);
       return;
     }
-    clockInMutation.mutate({ point, jobId, arrival });
+    clockInMutation.mutate({ point, jobId, arrival, source });
+  };
+
+  const handleClockInClick = async (jobOverride) => {
+    const jobId = typeof jobOverride === 'string' ? jobOverride : selectedJob;
+    if (!jobs.some(job => job.id === jobId)) {
+      setJobPickerOpen(true);
+      toast.error(jobs.length ? 'Select the job you are working on first' : 'No jobs are available. Ask your admin to create a job before clocking in.');
+      return;
+    }
+    setSelectedJob(jobId);
+    const arrival = typeof jobOverride === 'string';
+    const fresh = (canUseGps || site || arrival) ? await refreshPosition() : null;
+    const point = fresh || location;
+    // GPS enforcement: without a device fix the employee enters their location by
+    // hand, so no shift ever starts with an empty position.
+    if (gpsRequired && !fresh) {
+      pendingClockInRef.current = { jobId, arrival };
+      setShowManualLocation(true);
+      return;
+    }
+    const metres = point && site ? distanceMetres(point, site) : null;
+    if (site && metres === null) {
+      toast.error(`Turn on location access so we can confirm you are at ${site.label}`);
+      return;
+    }
+    if (site && metres > site.radius) {
+      toast.error(`You are ${Math.round(metres)} m from ${site.label}. Clock in within ${site.radius} m of the site.`);
+      return;
+    }
+    if (arrival) {
+      const arrivalSite = jobArrivalSite(jobs.find(job => job.id === jobId));
+      if (!point || !arrivalSite || !Number.isFinite(point.capturedAt)
+        || Date.now() - point.capturedAt > ARRIVAL_FRESH_MS || !Number.isFinite(point.accuracy)
+        || distanceMetres(point, arrivalSite) + point.accuracy > arrivalSite.radius) {
+        toast.error('Confirm your location inside this job’s radius before using the arrival prompt.');
+        return;
+      }
+    }
+    await beginClockIn({ jobId, arrival, point, source: fresh ? 'gps' : undefined });
+  };
+
+  const handleManualLocationConfirm = (manualPoint) => {
+    const pending = pendingClockInRef.current;
+    pendingClockInRef.current = null;
+    setShowManualLocation(false);
+    if (!pending) return;
+    beginClockIn({ ...pending, point: manualPoint, source: 'manual' });
   };
 
   // Finish clock-in once every required form has been submitted
@@ -347,6 +382,26 @@ export default function TimeClock() {
         )}
       </div>
 
+      {/* The workspace GPS rule, shown before the shift starts */}
+      {!activeEntry && gpsRequired && (
+        <LocationStatusCard
+          consentGiven={consentGiven}
+          position={location}
+          error={gpsError}
+          busy={false}
+          onEnableTracking={async () => {
+            try {
+              await saveConsent(true);
+            } catch {
+              toast.error('Could not turn on location. Please try again.');
+              return;
+            }
+            refreshPosition();
+          }}
+          onRetry={refreshPosition}
+        />
+      )}
+
       {/* Active Session */}
       {activeEntry && (
         <div className="bg-success/5 border border-success/20 rounded-xl p-5 space-y-3">
@@ -375,7 +430,11 @@ export default function TimeClock() {
           {/* Clock-in location */}
           {activeEntry.clock_in_lat && (
             <div className="pt-2 border-t border-success/20">
-              <LocationMapLink lat={activeEntry.clock_in_lat} lng={activeEntry.clock_in_lng} label="Clocked in at" />
+              <LocationMapLink
+                lat={activeEntry.clock_in_lat}
+                lng={activeEntry.clock_in_lng}
+                label={activeEntry.clock_in_location_source === 'manual' ? 'Clocked in at (entered manually)' : 'Clocked in at'}
+              />
             </div>
           )}
         </div>
@@ -532,7 +591,13 @@ export default function TimeClock() {
                 </div>
                 {/* Clock-in map link */}
                 {e.clock_in_lat && (
-                  <LocationMapLink lat={e.clock_in_lat} lng={e.clock_in_lng} label="Clock in" />
+                  <LocationMapLink
+                    lat={e.clock_in_lat}
+                    lng={e.clock_in_lng}
+                    label={e.clock_in_location_source === 'manual'
+                      ? `Clock in (entered manually${e.clock_in_location_label ? `: ${e.clock_in_location_label}` : ''})`
+                      : 'Clock in'}
+                  />
                 )}
                 {/* Clock-out map link */}
                 {e.clock_out_lat && (
@@ -544,6 +609,12 @@ export default function TimeClock() {
         )}
       </div>
       {isAdmin && <AdminClockPanel />}
+
+      <ManualLocationDialog
+        open={showManualLocation}
+        onOpenChange={setShowManualLocation}
+        onConfirm={handleManualLocationConfirm}
+      />
 
       {showPreStartForms && clockInForms.length > 0 && (
         <PreStartFormModal

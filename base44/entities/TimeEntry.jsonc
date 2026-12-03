@@ -36,6 +36,18 @@
     "clock_in_lng": {
       "type": "number"
     },
+    "clock_in_location_source": {
+      "type": "string",
+      "enum": [
+        "gps",
+        "manual"
+      ],
+      "description": "How the clock-in position was captured: the device GPS fix, or a location the employee entered by hand because the device could not provide one"
+    },
+    "clock_in_location_label": {
+      "type": "string",
+      "description": "Address the employee picked when the clock-in location was entered manually"
+    },
     "clock_out_lat": {
       "type": "number"
     },

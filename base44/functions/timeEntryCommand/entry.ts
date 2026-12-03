@@ -99,16 +99,28 @@ export default async function (req: Request): Promise<Response> {
       }
 
       const settings = organization?.settings || {};
+      // A workspace that never saved the setting runs with the same default the
+      // screens show: GPS enforcement on. Only an explicit false turns it off.
+      const captureGps = settings.capture_gps !== false;
       // Job selection applies to self-service and manager-assisted clock-in.
       if (!job) {
         return fail('Select the job you are working on before clocking in', 409);
       }
+
+      const clockInPoint: any = coordinates(body, 'clock_in');
+      const locationSource = body.clock_in_location_source === 'manual' ? 'manual' : 'gps';
 
       if (!actingForAnother) {
         // Clock-in can be locked to the workspace site.
         const siteError = clockInSiteError(settings, body.clock_in_lat, body.clock_in_lng);
         if (siteError) return fail(siteError, 409);
 
+        // GPS enforcement is a workspace rule covering every employee: a position
+        // must be recorded, either from the device fix or from the location the
+        // employee entered by hand when the device could not provide one.
+        if (captureGps && clockInPoint.clock_in_lat === undefined) {
+          return fail('Location is required to clock in. Turn on device location and try again, or enter your location manually.', 409);
+        }
       }
       const requirements = await prestartRequirements(svc, organization, employeeEmail, job);
       if (!requirements.prestarts.length) return fail('A pre-start form must be configured for your position or assigned to you before clock-in. Ask your administrator to assign one.', 409);
@@ -127,7 +139,13 @@ export default async function (req: Request): Promise<Response> {
         clock_in_source: arrival ? 'arrival' : 'manual',
         prestart_pending: arrival && requirements.before.some((f: any) => f.form_type === 'prestart'),
         ...(job ? { job_id: job.id, job_title: job.title } : {}),
-        ...coordinates(body, 'clock_in'),
+        ...(clockInPoint.clock_in_lat === undefined ? {} : {
+          ...clockInPoint,
+          clock_in_location_source: locationSource,
+          ...(locationSource === 'manual' && body.clock_in_location_label
+            ? { clock_in_location_label: String(body.clock_in_location_label).slice(0, 300) }
+            : {}),
+        }),
       });
       return Response.json({ entry });
     }

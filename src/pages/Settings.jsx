@@ -103,7 +103,11 @@ export default function Settings() {
           <CardDescription>Configure location tracking for your workforce</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Toggle settingKey="capture_gps" label="Capture GPS on clock in/out" hint="Record employee location when they clock in or out" />
+          <Toggle
+            settingKey="capture_gps"
+            label="GPS clock-in enforcement"
+            hint="Every employee records a location when clocking in. If their device GPS fails, they enter their location manually."
+          />
           <div className="flex items-start justify-between gap-4">
             <div>
               <Label>Live location update interval</Label>
