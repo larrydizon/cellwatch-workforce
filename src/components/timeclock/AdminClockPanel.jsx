@@ -11,6 +11,7 @@ import { runTimeEntryCommand } from '@/lib/timeEntries';
 import { listDirectoryMembers } from '@/lib/employeeDirectory';
 import { useOutletContext } from 'react-router-dom';
 import { readAll } from '@/lib/readAll';
+import useOrganization from '@/hooks/useOrganization';
 
 function currentLocation() {
   return new Promise((resolve) => {
@@ -25,6 +26,8 @@ function currentLocation() {
 export default function AdminClockPanel() {
   const queryClient = useQueryClient();
   const { user } = /** @type {{user: any}} */ (useOutletContext());
+  const orgState = useOrganization(user);
+  const gpsRequired = !!orgState.settings.capture_gps;
   const [jobPickerOpen, setJobPickerOpen] = useState(false);
   const [employeeEmail, setEmployeeEmail] = useState('');
   const [jobId, setJobId] = useState('');
@@ -67,6 +70,9 @@ export default function AdminClockPanel() {
 
   const clockInMutation = useMutation({
     mutationFn: async () => {
+      if (gpsRequired) {
+        throw new Error('GPS enforcement is on. The employee must clock in from their own device.');
+      }
       if (!employeeJobs.some(job => job.id === jobId)) {
         setJobPickerOpen(true);
         throw new Error('Select a job before clocking in this employee');
@@ -110,9 +116,17 @@ export default function AdminClockPanel() {
         </div>
         <div>
           <h3 className="font-semibold text-sm">Clock in for an employee</h3>
-          <p className="text-xs text-muted-foreground">For crew without a phone or signal on site</p>
+          <p className="text-xs text-muted-foreground">
+            {gpsRequired ? 'Unavailable while GPS enforcement is on' : 'For crew without a phone or signal on site'}
+          </p>
         </div>
       </div>
+
+      {gpsRequired && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+          Every employee must clock in from their own device so Cellwatch can verify their GPS location.
+        </div>
+      )}
 
       <div className="space-y-2">
         <Label>Employee</Label>
@@ -172,10 +186,10 @@ export default function AdminClockPanel() {
           ) : (
             <Button
               onClick={() => clockInMutation.mutate()}
-              disabled={clockInMutation.isPending}
+              disabled={clockInMutation.isPending || gpsRequired}
               className="w-full h-12 gap-2 rounded-xl bg-success hover:bg-success/90 text-success-foreground"
             >
-              <Play className="h-5 w-5" /> Clock in {employeeName}
+              <Play className="h-5 w-5" /> {gpsRequired ? 'Employee GPS required' : `Clock in ${employeeName}`}
             </Button>
           )}
         </>
