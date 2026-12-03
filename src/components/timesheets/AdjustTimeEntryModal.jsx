@@ -32,6 +32,7 @@ export default function AdjustTimeEntryModal({ entry, open, onOpenChange }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['timesheets'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-time-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['payroll-entries'] });
       toast.success('Timesheet adjusted');
       onOpenChange(false);
     },
