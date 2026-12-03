@@ -25,13 +25,11 @@ const Profile = lazy(() => import('@/pages/Profile'));
 const Settings = lazy(() => import('@/pages/Settings'));
 const CompanyProfile = lazy(() => import('@/pages/CompanyProfile'));
 const Leave = lazy(() => import('@/pages/Leave'));
-const AdminOverview = lazy(() => import('@/pages/AdminOverview'));
-const Forms = lazy(() => import('@/pages/Forms'));
+const FormsHub = lazy(() => import('@/pages/FormsHub'));
 const CompanyAssistant = lazy(() => import('@/pages/CompanyAssistant'));
 const LocationHistory = lazy(() => import('@/pages/LocationHistory'));
 const DailyReports = lazy(() => import('@/pages/DailyReports'));
 const AuditLog = lazy(() => import('@/pages/AuditLog'));
-const MyForms = lazy(() => import('@/pages/MyForms'));
 const Onboarding = lazy(() => import('@/pages/Onboarding'));
 const OwnerConsole = lazy(() => import('@/pages/OwnerConsole'));
 const OwnerUsers = lazy(() => import('@/pages/OwnerUsers'));
@@ -104,10 +102,10 @@ const AuthenticatedApp = () => {
             <Route path="/settings" element={<Settings />} />
             <Route path="/company-profile" element={<CompanyProfile />} />
             <Route path="/leave" element={<Leave />} />
-            <Route path="/admin-overview" element={<AdminOverview />} />
-            <Route path="/forms" element={<Forms />} />
+            <Route path="/admin-overview" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/forms" element={<FormsHub />} />
             <Route path="/assistant" element={<CompanyAssistant />} />
-            <Route path="/my-forms" element={<MyForms />} />
+            <Route path="/my-forms" element={<Navigate to="/forms?tab=my" replace />} />
             <Route path="/billing" element={<Billing />} />
             <Route path="/payroll" element={<Payroll />} />
           </Route>
