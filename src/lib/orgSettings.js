@@ -1,6 +1,7 @@
 // Organization-level operational settings, stored on the Organization record.
 // Every toggle on the Settings page reads and writes one of these keys.
 import { runOrganizationCommand } from './organizations';
+import { isModuleEnabled } from './modules';
 
 export const DEFAULT_ORG_SETTINGS = {
   capture_gps: true,
@@ -27,7 +28,13 @@ export const DEFAULT_ORG_SETTINGS = {
 };
 
 export function orgSettings(org) {
-  return { ...DEFAULT_ORG_SETTINGS, ...(org?.settings || {}) };
+  const settings = { ...DEFAULT_ORG_SETTINGS, ...(org?.settings || {}) };
+  if (!isModuleEnabled(org, 'gps')) {
+    settings.capture_gps = false;
+    settings.geofence_enabled = false;
+    settings.tracking_interval_ms = 0;
+  }
+  return settings;
 }
 
 export async function saveOrgSettings(base44, orgId, patch) {
