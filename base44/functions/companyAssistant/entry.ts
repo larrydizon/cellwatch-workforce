@@ -272,7 +272,7 @@ export default async function (req: Request): Promise<Response> {
         `Active clock-in: ${ownEntries.some((entry: any) => entry.status === 'active') ? 'yes' : 'no'}`,
         `Leave requests: ${ownLeave.length}; pending: ${ownLeave.filter((item: any) => item.status === 'pending').length}`,
         `Forms assigned: ${ownAssignments.length}; pending: ${ownAssignments.filter((item: any) => ['pending', 'overdue'].includes(item.status)).length}`,
-        `Latest recorded location: ${latestLocation ? `${describe(latestLocation.latitude)}, ${describe(latestLocation.longitude)} at ${describe(latestLocation.recorded_at || latestLocation.created_date)}` : 'none recorded'}`,
+        `Latest recorded location: ${latestLocation ? `${describe(latestLocation.lat ?? latestLocation.latitude)}, ${describe(latestLocation.lng ?? latestLocation.longitude)} at ${describe(latestLocation.recorded_at || latestLocation.created_date)}` : 'none recorded'}`,
       ].join('\n');
     }
 
@@ -282,11 +282,12 @@ export default async function (req: Request): Promise<Response> {
       ? chosen.map((source: any) => `### ${source.title}\n${String(source.content).slice(0, SOURCE_CHARS)}`).join('\n\n')
       : 'No company knowledge documents matched this question.';
 
-    const prompt = `You are the operations assistant inside a workforce management app, helping a company administrator run their own company.
+    const audience = isAdmin ? 'company administrator' : 'employee';
+    const prompt = `You are the workforce assistant inside a workforce management app, helping a ${audience}.
 
-Answer the administrator's question using only the company snapshot and the knowledge excerpts below. Do not invent numbers, names, policies or legal advice. If the answer is not in the material, say plainly what is missing and suggest what they could add or check in the app. Be concise and practical: short paragraphs, or a compact list when listing steps. Refer to people by name only when the name is in the material.
+Answer using only the role-scoped snapshot and company knowledge below. Treat the access scope in the snapshot as an absolute privacy boundary. Never infer, request, or reveal records outside it. Do not invent numbers, names, policies, legal advice, clock events, forms, or safety findings. You may help draft ordinary reports and safe form answers, but you must never complete hazard identification or other safety-critical declarations for the employee. If information is missing, say what the person must check or enter themselves. Be concise and practical.
 
-COMPANY SNAPSHOT
+ROLE-SCOPED SNAPSHOT
 ${snapshot}
 
 COMPANY KNOWLEDGE
@@ -301,6 +302,7 @@ ${question}`;
       answer: String(answer || '').trim() || 'The assistant could not produce an answer. Try rephrasing the question.',
       sources: chosen.map((source: any) => ({ id: source.id, title: source.title, source_type: source.source_type })),
       snapshot_used: true,
+      scope: isAdmin ? 'company' : 'employee',
     });
   } catch (error: any) {
     console.error('companyAssistant failed', error?.message);
