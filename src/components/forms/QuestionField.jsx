@@ -2,8 +2,9 @@ import React from 'react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import VoiceInputButton from '@/components/common/VoiceInputButton';
 
-export default function QuestionField({ question, value, onChange }) {
+export default function QuestionField({ question, value, onChange, allowVoice = false }) {
   const { type, options = [] } = question;
 
   if (type === 'yes_no') {
@@ -63,7 +64,12 @@ export default function QuestionField({ question, value, onChange }) {
   }
 
   if (type === 'textarea') {
-    return <Textarea value={value || ''} onChange={e => onChange(e.target.value)} placeholder="Your answer..." className="h-24" />;
+    return (
+      <div className="flex items-end gap-2">
+        <Textarea value={value || ''} onChange={e => onChange(e.target.value)} placeholder="Your answer..." className="h-24" />
+        {allowVoice && <VoiceInputButton onTranscript={text => onChange([value, text].filter(Boolean).join(' '))} />}
+      </div>
+    );
   }
 
   if (type === 'number') {
@@ -79,5 +85,10 @@ export default function QuestionField({ question, value, onChange }) {
     );
   }
 
-  return <Input value={value || ''} onChange={e => onChange(e.target.value)} placeholder="Your answer..." />;
+  return (
+    <div className="flex items-center gap-2">
+      <Input value={value || ''} onChange={e => onChange(e.target.value)} placeholder="Your answer..." />
+      {allowVoice && <VoiceInputButton onTranscript={text => onChange([value, text].filter(Boolean).join(' '))} />}
+    </div>
+  );
 }
