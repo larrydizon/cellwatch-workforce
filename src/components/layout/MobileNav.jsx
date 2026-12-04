@@ -7,17 +7,17 @@ const employeeItems = [
   { label: 'Home', icon: LayoutDashboard, path: '/dashboard' },
   { label: 'Jobs', icon: Briefcase, path: '/jobs' },
   { label: 'Clock', icon: Clock, path: '/time-clock' },
-  { label: 'History', icon: MapPin, path: '/location-history' },
-  { label: 'Leave', icon: UmbrellaOff, path: '/leave' },
-  { label: 'Chat', icon: MessageSquare, path: '/chat' },
+  { label: 'History', icon: MapPin, path: '/location-history', module: 'gps' },
+  { label: 'Leave', icon: UmbrellaOff, path: '/leave', module: 'leave' },
+  { label: 'Chat', icon: MessageSquare, path: '/chat', module: 'chat' },
 ];
 
 // Admins land on the operational command floor, so their thumb bar reflects it.
 const adminItems = [
   { label: 'Overview', icon: LayoutDashboard, path: '/dashboard' },
-  { label: 'Assistant', icon: Sparkles, path: '/assistant' },
+  { label: 'Assistant', icon: Sparkles, path: '/assistant', module: 'assistant' },
   { label: 'Billing', icon: CreditCard, path: '/billing' },
-  { label: 'Audit', icon: ScrollText, path: '/audit-log' },
+  { label: 'Audit', icon: ScrollText, path: '/audit-log', module: 'audit' },
   { label: 'Settings', icon: SettingsIcon, path: '/settings' },
 ];
 
@@ -31,10 +31,10 @@ const readSaved = () => {
   }
 };
 
-export default function MobileNav({ isAdmin }) {
+export default function MobileNav({ isAdmin, modules = {} }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const items = isAdmin ? adminItems : employeeItems;
+  const items = (isAdmin ? adminItems : employeeItems).filter(item => !item.module || modules[item.module]);
 
   // Remember where the user was inside each tab, per app session.
   useEffect(() => {
