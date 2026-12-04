@@ -27,19 +27,21 @@ import LocationConsentNotice from '@/components/timeclock/LocationConsentNotice'
 import PresenceConsentNotice from '@/components/timeclock/PresenceConsentNotice';
 import CompanyLogo from './CompanyLogo';
 import useBranding from '@/hooks/useBranding';
+import { moduleForPath, moduleStates } from '@/lib/modules';
+import ModuleUnavailable from '@/components/billing/ModuleUnavailable';
 
 const mobileNavItems = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
   { label: 'Employees', icon: Users, path: '/employees', ownerOnly: true },
   { label: 'My Profile', icon: UserIcon, path: '/profile' },
-  { label: 'Schedule', icon: Calendar, path: '/schedule' },
+  { label: 'Schedule', icon: Calendar, path: '/schedule', module: 'schedule' },
   { label: 'Jobs', icon: Briefcase, path: '/jobs' },
   { label: 'Time Clock', icon: Clock, path: '/time-clock' },
-  { label: 'Location History', icon: MapPin, path: '/location-history' },
+  { label: 'Location History', icon: MapPin, path: '/location-history', module: 'gps' },
   { label: 'Timesheets', icon: FileText, path: '/timesheets' },
-  { label: 'Leave', icon: UmbrellaOff, path: '/leave' },
-  { label: 'Forms', icon: ClipboardList, path: '/forms' },
-  { label: 'Chat', icon: MessageSquare, path: '/chat' },
+  { label: 'Leave', icon: UmbrellaOff, path: '/leave', module: 'leave' },
+  { label: 'Forms', icon: ClipboardList, path: '/forms', module: 'forms' },
+  { label: 'Chat', icon: MessageSquare, path: '/chat', module: 'chat' },
   { label: 'Notifications', icon: Bell, path: '/notifications' },
   { label: 'Billing', icon: CreditCard, path: '/billing' },
   { label: 'Company Profile', icon: Building2, path: '/company-profile' },
@@ -53,7 +55,6 @@ export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
-  const outlet = useOutlet({ user });
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
@@ -81,6 +82,10 @@ export default function AppLayout() {
 
   const isAdmin = isAdminUser(user, levels);
   const orgState = useOrganization(user);
+  const modules = moduleStates(orgState.org);
+  const outlet = useOutlet({ user, orgState, modules });
+  const activeModule = moduleForPath(location.pathname);
+  const routeEnabled = !activeModule || modules[activeModule];
 
   // Apply the workspace's saved brand colours and light/dark preference.
   useBranding(orgState.org);
@@ -111,7 +116,7 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} user={user} isAdmin={isAdmin} org={orgState.org} />
+      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} user={user} isAdmin={isAdmin} org={orgState.org} modules={modules} />
 
       {/* Mobile sidebar sheet */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -126,7 +131,8 @@ export default function AppLayout() {
           <nav className="py-4 px-2 space-y-1">
             {mobileNavItems.filter(item =>
               (!item.adminOnly || ['admin', 'operations_manager', 'supervisor'].includes(user?.role)) &&
-              (!item.ownerOnly || isAdmin)
+              (!item.ownerOnly || isAdmin) &&
+              (!item.module || modules[item.module])
             ).map((item) => {
               const isActive = location.pathname === item.path ||
                 (item.path !== '/' && location.pathname.startsWith(item.path));
@@ -167,17 +173,19 @@ export default function AppLayout() {
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -12 }}
                   transition={{ duration: 0.18, ease: 'easeOut' }}
                 >
-                  {outlet}
+                  {routeEnabled
+                    ? outlet
+                    : <ModuleUnavailable moduleKey={activeModule} org={orgState.org} isAdmin={isAdmin} />}
                 </motion.div>
               </AnimatePresence>
             </PullToRefresh>
-            <LocationConsentNotice />
+            {modules.gps && <LocationConsentNotice />}
             <PresenceConsentNotice />
           </LocationConsentProvider>
         </main>
       </div>
 
-      <MobileNav isAdmin={isAdmin} />
+      <MobileNav isAdmin={isAdmin} modules={modules} />
 
       <OvertimePromptModal entry={overtimeEntry} />
     </div>
