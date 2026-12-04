@@ -44,6 +44,7 @@ const ROUTES = {
 };
 
 export function moduleForPath(pathname) {
-  const route = Object.keys(ROUTES).find(path => pathname === path || pathname.startsWith(`${path}/`));
+  const cleanPath = String(pathname || '').split(/[?#]/)[0];
+  const route = Object.keys(ROUTES).find(path => cleanPath === path || cleanPath.startsWith(`${path}/`));
   return route ? ROUTES[route] : null;
 }
