@@ -87,6 +87,7 @@ export default function CompleteFormModal({ form, assignment, open, onOpenChange
                 question={q}
                 value={answers[q.id]}
                 onChange={(val) => setAnswers(a => ({ ...a, [q.id]: val }))}
+                allowVoice={['other', 'induction'].includes(form.form_type)}
               />
             </div>
           ))}
