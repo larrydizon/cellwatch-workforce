@@ -10,27 +10,27 @@ import CompanyLogo from './CompanyLogo';
 
 const navItems = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
-  { label: 'AI Assistant', icon: Sparkles, path: '/assistant', opsOnly: true },
+  { label: 'AI Assistant', icon: Sparkles, path: '/assistant', opsOnly: true, module: 'assistant' },
   { label: 'Employees', icon: Users, path: '/employees', ownerOnly: true },
   { label: 'My Profile', icon: UserIcon, path: '/profile' },
-  { label: 'Workforce Calendar', icon: Calendar, path: '/schedule' },
+  { label: 'Workforce Calendar', icon: Calendar, path: '/schedule', module: 'schedule' },
   { label: 'Jobs', icon: Briefcase, path: '/jobs' },
   { label: 'Time Clock', icon: Clock, path: '/time-clock' },
-  { label: 'Location History', icon: MapPin, path: '/location-history' },
+  { label: 'Location History', icon: MapPin, path: '/location-history', module: 'gps' },
   { label: 'Timesheets', icon: FileText, path: '/timesheets' },
-  { label: 'Daily Reports', icon: ClipboardCheck, path: '/daily-reports' },
-  { label: 'Payroll', icon: DollarSign, path: '/payroll', adminOnly: true },
-  { label: 'Leave', icon: UmbrellaOff, path: '/leave' },
-  { label: 'Forms', icon: ClipboardList, path: '/forms' },
-  { label: 'Chat', icon: MessageSquare, path: '/chat' },
+  { label: 'Daily Reports', icon: ClipboardCheck, path: '/daily-reports', module: 'reports' },
+  { label: 'Payroll', icon: DollarSign, path: '/payroll', adminOnly: true, module: 'payroll' },
+  { label: 'Leave', icon: UmbrellaOff, path: '/leave', module: 'leave' },
+  { label: 'Forms', icon: ClipboardList, path: '/forms', module: 'forms' },
+  { label: 'Chat', icon: MessageSquare, path: '/chat', module: 'chat' },
   { label: 'Notifications', icon: Bell, path: '/notifications' },
   { label: 'Billing', icon: CreditCard, path: '/billing' },
-  { label: 'Audit Log', icon: ScrollText, path: '/audit-log', adminOnly: true },
+  { label: 'Audit Log', icon: ScrollText, path: '/audit-log', adminOnly: true, module: 'audit' },
   { label: 'Company Profile', icon: Building2, path: '/company-profile' },
   { label: 'Settings', icon: Settings, path: '/settings' },
 ];
 
-export default function Sidebar({ collapsed, onToggle, user, isAdmin, org }) {
+export default function Sidebar({ collapsed, onToggle, user, isAdmin, org, modules = {} }) {
   const location = useLocation();
   const hasAdminAccess = ['admin', 'operations_manager', 'supervisor'].includes(user?.role);
   const hasCompanyControl = ['admin', 'operations_manager'].includes(user?.role);
@@ -63,7 +63,8 @@ export default function Sidebar({ collapsed, onToggle, user, isAdmin, org }) {
       {/* Nav */}
       <nav className="flex-1 py-4 px-2 space-y-1 overflow-y-auto">
         {navItems.filter(item =>
-          (!item.adminOnly || hasAdminAccess) && (!item.ownerOnly || isAdmin) && (!item.opsOnly || hasCompanyControl)
+          (!item.adminOnly || hasAdminAccess) && (!item.ownerOnly || isAdmin) && (!item.opsOnly || hasCompanyControl) &&
+          (!item.module || modules[item.module])
         ).map((item) => {
           const isActive = location.pathname === item.path || 
             (item.path !== '/' && location.pathname.startsWith(item.path));
