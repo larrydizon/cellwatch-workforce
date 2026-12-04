@@ -205,32 +205,76 @@ export default async function (req: Request): Promise<Response> {
     const question = String(body.question || '').trim().slice(0, 2000);
     if (!question) return Response.json({ error: 'Ask a question first' }, { status: 400 });
 
-    const [staff, jobStatus, openShifts, pendingLeave, formCount, sources] = await Promise.all([
-      svc.entities.Employee.filter({ organization_id: organizationId }, 'full_name', 200).catch(() => []),
-      svc.entities.Job.aggregate({ query: { organization_id: organizationId }, groupBy: 'status' }).catch(() => ({ rows: [] })),
-      svc.entities.TimeEntry.count({ organization_id: organizationId, status: 'active' }).catch(() => 0),
-      svc.entities.LeaveRequest.count({ organization_id: organizationId, status: 'pending' }).catch(() => 0),
-      svc.entities.FormTemplate.count({ organization_id: organizationId }).catch(() => 0),
-      svc.entities.KnowledgeSource.filter({ organization_id: organizationId }, '-created_date', 20).catch(() => []),
-    ]);
+    let snapshot = '';
+    let sources: any[] = [];
 
-    const people = listItems(staff);
-    const active = people.filter((person: any) => person.is_active !== false);
-    const jobLines = (jobStatus?.rows || [])
-      .map((row: any) => `${row.status || 'unknown'}: ${Number(row.count) || 0}`)
-      .join(', ') || 'no jobs recorded';
-
-    const snapshot = [
-      `Company: ${describe(organization?.name)}`,
-      `Industry: ${describe(organization?.industry)}`,
-      `Plan: ${describe(organization?.plan)} (${describe(organization?.plan_status)})`,
-      `People: ${people.length} on the books, ${active.length} active`,
-      `Roles: ${['admin', 'operations_manager', 'supervisor', 'user'].map((role) => `${role} ${people.filter((p: any) => (p.role || 'user') === role).length}`).join(', ')}`,
-      `Jobs by status: ${jobLines}`,
-      `Shifts currently open: ${openShifts}`,
-      `Pending leave requests: ${pendingLeave}`,
-      `Form templates: ${formCount}`,
-    ].join('\n');
+    if (isAdmin) {
+      const [staff, jobStatus, openShifts, pendingLeave, formCount, companySources] = await Promise.all([
+        svc.entities.Employee.filter({ organization_id: organizationId }, 'full_name', 200).catch(() => []),
+        svc.entities.Job.aggregate({ query: { organization_id: organizationId }, groupBy: 'status' }).catch(() => ({ rows: [] })),
+        svc.entities.TimeEntry.count({ organization_id: organizationId, status: 'active' }).catch(() => 0),
+        svc.entities.LeaveRequest.count({ organization_id: organizationId, status: 'pending' }).catch(() => 0),
+        svc.entities.FormTemplate.count({ organization_id: organizationId }).catch(() => 0),
+        svc.entities.KnowledgeSource.filter({ organization_id: organizationId }, '-created_date', 20).catch(() => []),
+      ]);
+      sources = listItems(companySources);
+      const people = listItems(staff);
+      const active = people.filter((person: any) => person.is_active !== false);
+      const jobLines = (jobStatus?.rows || [])
+        .map((row: any) => `${row.status || 'unknown'}: ${Number(row.count) || 0}`)
+        .join(', ') || 'no jobs recorded';
+      snapshot = [
+        `Access scope: company administrator — company-wide records`,
+        `Company: ${describe(organization?.name)}`,
+        `Industry: ${describe(organization?.industry)}`,
+        `Plan: ${describe(organization?.plan)} (${describe(organization?.plan_status)})`,
+        `People: ${people.length} on the books, ${active.length} active`,
+        `Roles: ${['admin', 'operations_manager', 'supervisor', 'user'].map((role) => `${role} ${people.filter((p: any) => (p.role || 'user') === role).length}`).join(', ')}`,
+        `Jobs by status: ${jobLines}`,
+        `Shifts currently open: ${openShifts}`,
+        `Pending leave requests: ${pendingLeave}`,
+        `Form templates: ${formCount}`,
+      ].join('\n');
+    } else {
+      const email = normalizeEmail(user.email);
+      const [employeeRows, allJobs, shifts, entries, leave, assignments, locations, companySources] = await Promise.all([
+        svc.entities.Employee.filter({ organization_id: organizationId, email }, '-created_date', 5).catch(() => []),
+        svc.entities.Job.filter({ organization_id: organizationId }, '-created_date', 200).catch(() => []),
+        svc.entities.Shift.filter({ organization_id: organizationId, employee_email: email }, '-start_time', 100).catch(() => []),
+        svc.entities.TimeEntry.filter({ organization_id: organizationId, employee_email: email }, '-clock_in', 100).catch(() => []),
+        svc.entities.LeaveRequest.filter({ organization_id: organizationId, employee_email: email }, '-created_date', 50).catch(() => []),
+        svc.entities.FormAssignment.filter({ organization_id: organizationId, employee_email: email }, '-assigned_at', 100).catch(() => []),
+        svc.entities.LocationPoint.filter({ organization_id: organizationId, employee_email: email }, '-recorded_at', 5).catch(() => []),
+        svc.entities.KnowledgeSource.filter({ organization_id: organizationId }, '-created_date', 20).catch(() => []),
+      ]);
+      sources = listItems(companySources);
+      const employee = listItems(employeeRows)[0] || {};
+      const ownEntries = listItems(entries);
+      const ownShifts = listItems(shifts);
+      const ownLeave = listItems(leave);
+      const ownAssignments = listItems(assignments);
+      const assignedJobs = listItems(allJobs).filter((job: any) => {
+        const assigned = Array.isArray(job.assigned_employees) ? job.assigned_employees.map(normalizeEmail) : [];
+        return assigned.includes(email) || normalizeEmail(job.employee_email) === email || normalizeEmail(job.assigned_to) === email;
+      });
+      const latestLocation = listItems(locations)[0];
+      const approvedHours = ownEntries
+        .filter((entry: any) => entry.status === 'approved')
+        .reduce((sum: number, entry: any) => sum + Number(entry.total_hours || 0), 0);
+      snapshot = [
+        `Access scope: employee — only records belonging to ${email}. Never discuss another employee's records.`,
+        `Company: ${describe(organization?.name)}`,
+        `Employee: ${describe(employee.full_name || user.full_name)}`,
+        `Position: ${describe(employee.position || employee.job_title || user.position)}`,
+        `Assigned jobs: ${assignedJobs.map((job: any) => job.title || job.name).filter(Boolean).join(', ') || 'none recorded'}`,
+        `Scheduled shifts: ${ownShifts.length}`,
+        `Time entries: ${ownEntries.length}; approved hours in loaded history: ${approvedHours.toFixed(2)}`,
+        `Active clock-in: ${ownEntries.some((entry: any) => entry.status === 'active') ? 'yes' : 'no'}`,
+        `Leave requests: ${ownLeave.length}; pending: ${ownLeave.filter((item: any) => item.status === 'pending').length}`,
+        `Forms assigned: ${ownAssignments.length}; pending: ${ownAssignments.filter((item: any) => ['pending', 'overdue'].includes(item.status)).length}`,
+        `Latest recorded location: ${latestLocation ? `${describe(latestLocation.latitude)}, ${describe(latestLocation.longitude)} at ${describe(latestLocation.recorded_at || latestLocation.created_date)}` : 'none recorded'}`,
+      ].join('\n');
+    }
 
     const usable = listItems(sources).filter((source: any) => source.status !== 'failed' && source.content);
     const chosen = pickSources(question, usable);
