@@ -23,6 +23,12 @@ export function isModuleEntitled(plan: string, key: string): boolean {
   return (PLAN_LEVEL[plan] ?? 0) >= (PLAN_LEVEL[minimum] ?? 0);
 }
 
+export function isModuleEnabled(organization: any, key: string): boolean {
+  if (key === 'timekeeping') return true;
+  if (!isModuleEntitled(String(organization?.plan || 'free'), key)) return false;
+  return organization?.settings?.modules?.[key] !== false;
+}
+
 export function sanitizeModuleSettings(plan: string, value: unknown): Record<string, boolean> {
   const input = value && typeof value === 'object' ? value as Record<string, unknown> : {};
   const output: Record<string, boolean> = {};
