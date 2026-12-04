@@ -4,19 +4,28 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Sparkles, Send, Loader2, BookOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import VoiceInputButton from '@/components/common/VoiceInputButton';
 
-const SUGGESTIONS = [
+const ADMIN_SUGGESTIONS = [
   'Who is on shift right now and who has pending leave?',
   'Which jobs are still open and what should I prioritise?',
   'Summarise our onboarding requirements from the company documents.',
   'How many people do we have against our seat limit?',
 ];
 
-export default function AssistantChat({ onSourcesUsed = undefined }) {
+const EMPLOYEE_SUGGESTIONS = [
+  'What jobs and shifts are assigned to me?',
+  'Am I clocked in right now?',
+  'How many approved hours do I have?',
+  'Which forms do I still need to complete?',
+];
+
+export default function AssistantChat({ onSourcesUsed = undefined, isAdmin = false }) {
   const [messages, setMessages] = useState([]);
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
   const endRef = useRef(null);
+  const suggestions = isAdmin ? ADMIN_SUGGESTIONS : EMPLOYEE_SUGGESTIONS;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -59,12 +68,14 @@ export default function AssistantChat({ onSourcesUsed = undefined }) {
               <div>
                 <p className="text-sm font-medium">Ask about your company</p>
                 <p className="text-sm text-muted-foreground mt-0.5">
-                  Answers use your live company data and the knowledge sources you add, and nothing outside your company.
+                  {isAdmin
+                    ? 'Answers use live company data and approved knowledge sources.'
+                    : 'Answers are limited to your own workforce records and approved company knowledge.'}
                 </p>
               </div>
             </div>
             <div className="grid sm:grid-cols-2 gap-2">
-              {SUGGESTIONS.map((suggestion) => (
+              {suggestions.map((suggestion) => (
                 <button
                   key={suggestion}
                   type="button"
@@ -132,12 +143,18 @@ export default function AssistantChat({ onSourcesUsed = undefined }) {
             className="min-h-[44px] max-h-32 resize-none"
             rows={1}
           />
+          <VoiceInputButton
+            disabled={busy}
+            onTranscript={text => setQuestion(prev => [prev, text].filter(Boolean).join(' '))}
+          />
           <Button onClick={() => ask(question)} disabled={busy || !question.trim()} size="icon" className="h-11 w-11 shrink-0">
             <Send className="h-4 w-4" />
           </Button>
         </div>
         <p className="text-[11px] text-muted-foreground mt-2">
-          The assistant only sees this company’s data and knowledge sources.
+          {isAdmin
+            ? 'Administrator scope: company-wide records.'
+            : 'Employee scope: only your own records. Dictation is transcribed on your device.'}
         </p>
       </div>
     </div>
