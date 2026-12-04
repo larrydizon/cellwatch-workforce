@@ -20,6 +20,9 @@ import {
 } from '@/lib/payroll';
 import PayrollPreviewTable from '@/components/payroll/PayrollPreviewTable';
 import PayrollRunsList from '@/components/payroll/PayrollRunsList';
+import PayrollApprovalQueue from '@/components/payroll/PayrollApprovalQueue';
+import AdjustTimeEntryModal from '@/components/timesheets/AdjustTimeEntryModal';
+import { runTimeEntryCommand } from '@/lib/timeEntries';
 
 export default function Payroll() {
   const { user } = /** @type {{ user: any }} */ (useOutletContext());
@@ -28,12 +31,14 @@ export default function Payroll() {
   const [periodStart, setPeriodStart] = useState(moment().startOf('month').format('YYYY-MM-DD'));
   const [periodEnd, setPeriodEnd] = useState(moment().endOf('month').format('YYYY-MM-DD'));
   const [processing, setProcessing] = useState(false);
+  const [busyEntryId, setBusyEntryId] = useState(null);
+  const [adjustingEntry, setAdjustingEntry] = useState(null);
 
   const isAdmin = ['admin', 'operations_manager', 'supervisor'].includes(user?.role);
 
   const { data: entries = [], isFetching: entriesLoading, isError: entriesError } = useQuery({
     queryKey: ['payroll-entries', user?.organization_id, periodStart, periodEnd],
-    queryFn: () => readAll(base44.entities.TimeEntry, { organization_id: user.organization_id, status: 'approved', clock_in: { $gte: moment(periodStart).startOf('day').toISOString(), $lt: moment(periodEnd).add(1, 'day').startOf('day').toISOString() } }, '-clock_in'),
+    queryFn: () => readAll(base44.entities.TimeEntry, { organization_id: user.organization_id, clock_in: { $gte: moment(periodStart).startOf('day').toISOString(), $lt: moment(periodEnd).add(1, 'day').startOf('day').toISOString() } }, '-clock_in'),
     enabled: !!user?.email && isAdmin,
   });
 
@@ -54,12 +59,28 @@ export default function Payroll() {
       e =>
         e.clock_in &&
         moment(e.clock_in).isSameOrAfter(moment(periodStart), 'day') &&
-        moment(e.clock_in).isSameOrBefore(moment(periodEnd), 'day')
+        moment(e.clock_in).isSameOrBefore(moment(periodEnd), 'day') &&
+        e.status === 'approved'
     );
     return computePayrollLines(periodEntries, rates);
   }, [entries, rates, periodStart, periodEnd]);
 
   const totals = useMemo(() => payrollTotals(lines), [lines]);
+  const needsApproval = entries.filter(entry => ['pending_approval', 'rejected', 'adjustment_requested'].includes(entry.status));
+
+  const updateApproval = async (entry, action) => {
+    setBusyEntryId(entry.id);
+    try {
+      await runTimeEntryCommand(action, { entry_id: entry.id });
+      await queryClient.invalidateQueries({ queryKey: ['payroll-entries'] });
+      await queryClient.invalidateQueries({ queryKey: ['timesheets'] });
+      toast.success(action === 'approve' ? 'Time approved' : 'Time denied');
+    } catch (error) {
+      toast.error(error?.message || 'Could not update time entry');
+    } finally {
+      setBusyEntryId(null);
+    }
+  };
 
   const handleRateChange = async (email, value) => {
     const hourlyRate = value === '' ? 0 : Number(value);
@@ -152,7 +173,7 @@ export default function Payroll() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <PageHeader
           title="Payroll"
-          subtitle="Generate payroll from approved timesheets"
+          subtitle="Review employee time, approve exceptions, and generate payroll"
           className="flex-1"
         />
         <Tabs value={tab} onValueChange={setTab}>
@@ -214,10 +235,26 @@ export default function Payroll() {
               <p className="mt-1 text-xl font-bold">{totals.overtime.toFixed(1)}</p>
             </div>
             <div className="rounded-xl border border-border bg-card p-4">
-              <p className="text-xs text-muted-foreground">Total Gross</p>
-              <p className="mt-1 text-xl font-bold">${totals.gross.toFixed(2)}</p>
+              <p className="text-xs text-muted-foreground">Needs Approval</p>
+              <p className={`mt-1 text-xl font-bold ${needsApproval.length ? 'text-amber-600 dark:text-amber-400' : ''}`}>{needsApproval.length}</p>
             </div>
           </div>
+
+          <Card>
+            <CardHeader className="pb-4">
+              <CardTitle className="text-base">Time Approval</CardTitle>
+              <p className="text-sm text-muted-foreground">Approved time feeds payroll. All other completed entries are marked as needing approval.</p>
+            </CardHeader>
+            <CardContent>
+              <PayrollApprovalQueue
+                entries={entries}
+                busyId={busyEntryId}
+                onApprove={entry => updateApproval(entry, 'approve')}
+                onDeny={entry => updateApproval(entry, 'reject')}
+                onEdit={setAdjustingEntry}
+              />
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader className="pb-4">
@@ -233,6 +270,12 @@ export default function Payroll() {
       ) : (
         <PayrollRunsList runs={runs} onExport={exportRun} onMarkPaid={markPaid} onDelete={deleteRun} />
       )}
+
+      <AdjustTimeEntryModal
+        entry={adjustingEntry}
+        open={!!adjustingEntry}
+        onOpenChange={open => { if (!open) setAdjustingEntry(null); }}
+      />
     </div>
   );
 }
