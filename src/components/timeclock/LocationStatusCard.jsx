@@ -4,7 +4,7 @@ import { MapPin, MapPinOff, Loader2, CheckCircle2 } from 'lucide-react';
 import LocationMapLink from './LocationMapLink';
 
 // Explains the workspace GPS rule to the employee before they clock in: the
-// device position is preferred, and a manual location is the fallback.
+// device position is required whenever GPS enforcement is enabled.
 export default function LocationStatusCard({ consentGiven, position, error, onEnableTracking, onRetry, busy }) {
   if (!consentGiven) {
     return (
@@ -14,7 +14,7 @@ export default function LocationStatusCard({ consentGiven, position, error, onEn
           <p className="text-sm font-medium">Location is off for your account</p>
           <p className="text-xs text-muted-foreground">
             Your workspace records a location on every clock-in. Turn on device location so it is captured for you.
-            If you leave it off, you will type your location in each time you clock in.
+            Clock-in remains blocked until the app receives a fresh device location.
           </p>
           <Button size="sm" variant="outline" className="h-9 gap-1.5" onClick={onEnableTracking} disabled={busy}>
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5" />}
@@ -38,9 +38,9 @@ export default function LocationStatusCard({ consentGiven, position, error, onEn
         <p className="text-xs text-muted-foreground">
           {ok
             ? 'Your clock-in will record where you are.'
-            : 'Turn on location services for this app and retry. If it still fails, you will enter your location manually to clock in.'}
+            : 'Turn on location services for this app and retry. Clock-in requires a fresh device location.'}
         </p>
-        {ok && <LocationMapLink lat={position.lat} lng={position.lng} />}
+        {ok && <LocationMapLink lat={position.lat} lng={position.lng} label="Clock-in location" />}
         {!ok && (
           <Button size="sm" variant="outline" className="h-9 gap-1.5" onClick={onRetry} disabled={busy}>
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5" />}
