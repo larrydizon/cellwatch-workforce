@@ -8,15 +8,6 @@ export default function CompanyAssistant() {
   const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const isAdmin = ['admin', 'operations_manager'].includes(user?.role);
 
-  if (!isAdmin) {
-    return (
-      <div className="text-center py-20 text-muted-foreground">
-        <Sparkles className="h-12 w-12 mx-auto mb-4 opacity-30" />
-        <p>The company assistant is for company admins.</p>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
       <div>
@@ -24,15 +15,17 @@ export default function CompanyAssistant() {
           <Sparkles className="h-5 w-5 text-primary" /> Company Assistant
         </h1>
         <p className="text-muted-foreground text-sm mt-1">
-          Ask about your people, jobs and policies. Add your own website and documents so answers use your company’s words.
+          {isAdmin
+            ? 'Ask about company operations, people, jobs and policies. Your answers use company-wide records.'
+            : 'Ask about your own schedule, jobs, time, forms, leave and recorded locations. Other employees’ records stay private.'}
         </p>
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-5 items-start">
-        <div className="lg:col-span-2">
-          <AssistantChat />
+      <div className={`grid gap-5 items-start ${isAdmin ? 'lg:grid-cols-3' : ''}`}>
+        <div className={isAdmin ? 'lg:col-span-2' : ''}>
+          <AssistantChat isAdmin={isAdmin} />
         </div>
-        <KnowledgeSourcesPanel user={user} />
+        {isAdmin && <KnowledgeSourcesPanel user={user} />}
       </div>
     </div>
   );
