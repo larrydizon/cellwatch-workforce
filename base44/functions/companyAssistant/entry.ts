@@ -1,10 +1,10 @@
 import { requireMembership } from '../../shared/membership.ts';
 import { fetchPublicPage } from '../../shared/safeFetch.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
+import { isModuleEnabled } from '../../shared/modules.ts';
 
-// Company-scoped AI assistant for admins.
-// Every read is filtered to the caller's own organization, and the model only
-// ever sees that organization's snapshot plus its own knowledge sources.
+// Role-scoped AI assistant. Administrators receive a company snapshot;
+// employees receive only records belonging to their own email address.
 
 const ADMIN_ROLES = new Set(['admin', 'operations_manager']);
 const MAX_CONTENT = 20000;
@@ -90,16 +90,20 @@ export default async function (req: Request): Promise<Response> {
     const user: any = await base44.auth.me().catch(() => null);
     await requireMembership(base44.asServiceRole, user);
     if (!user) return Response.json({ error: 'Sign in to continue' }, { status: 401 });
-    if (!ADMIN_ROLES.has(String(user.role || ''))) {
-      return Response.json({ error: 'The company assistant is for company admins' }, { status: 403 });
-    }
-
     const organizationId = String(user.organization_id || '');
     if (!organizationId) return Response.json({ error: 'No company workspace on this account' }, { status: 400 });
 
     const svc = base44.asServiceRole;
     const body: any = await req.json().catch(() => ({}));
     const action = String(body.action || 'ask');
+    const isAdmin = ADMIN_ROLES.has(String(user.role || ''));
+    const organization: any = await svc.entities.Organization.get(organizationId).catch(() => null);
+    if (!organization || !isModuleEnabled(organization, 'assistant')) {
+      return Response.json({ error: 'The AI Assistant module is not enabled for this company' }, { status: 403 });
+    }
+    if (action !== 'ask' && !isAdmin) {
+      return Response.json({ error: 'Only company administrators can manage assistant knowledge' }, { status: 403 });
+    }
 
     if (action === 'add_source') {
       const sourceType = String(body.source_type || 'website');
