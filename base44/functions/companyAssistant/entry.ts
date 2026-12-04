@@ -205,8 +205,7 @@ export default async function (req: Request): Promise<Response> {
     const question = String(body.question || '').trim().slice(0, 2000);
     if (!question) return Response.json({ error: 'Ask a question first' }, { status: 400 });
 
-    const [organization, staff, jobStatus, openShifts, pendingLeave, formCount, sources] = await Promise.all([
-      svc.entities.Organization.get(organizationId).catch(() => null),
+    const [staff, jobStatus, openShifts, pendingLeave, formCount, sources] = await Promise.all([
       svc.entities.Employee.filter({ organization_id: organizationId }, 'full_name', 200).catch(() => []),
       svc.entities.Job.aggregate({ query: { organization_id: organizationId }, groupBy: 'status' }).catch(() => ({ rows: [] })),
       svc.entities.TimeEntry.count({ organization_id: organizationId, status: 'active' }).catch(() => 0),
