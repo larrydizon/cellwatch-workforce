@@ -36,7 +36,7 @@ export default function JobTimesheetModal({ open, onOpenChange, job, entries = [
       .map((group) => ({
         ...group,
         hours: group.entries.reduce((sum, entry) => sum + (entry.total_hours || 0), 0),
-        entries: [...group.entries].sort((a, b) => new Date(b.clock_in) - new Date(a.clock_in)),
+        entries: [...group.entries].sort((a, b) => new Date(b.clock_in).getTime() - new Date(a.clock_in).getTime()),
       }))
       .sort((a, b) => b.hours - a.hours);
   }, [entries, job]);
