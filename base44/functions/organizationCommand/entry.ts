@@ -2,6 +2,7 @@ import { requireMembership } from '../../shared/membership.ts';
 import { readAll } from '../../shared/pagination.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 import { normalizePlan, planSeatLimit } from '../../shared/plans.ts';
+import { sanitizeModuleSettings } from '../../shared/modules.ts';
 import { seedDefaultLevels, promoteWorkspaceAdmin } from '../../shared/workspaceAdmin.ts';
 import { seedStarterForms } from '../../shared/starterForms.ts';
 
@@ -170,6 +171,13 @@ export default async function (req: Request): Promise<Response> {
     }
     if (changes.appearance !== undefined) {
       changes.appearance = APPEARANCES.has(changes.appearance) ? changes.appearance : 'dark';
+    }
+    if (changes.settings !== undefined) {
+      const settings = changes.settings && typeof changes.settings === 'object' ? { ...changes.settings } : {};
+      if (settings.modules !== undefined) {
+        settings.modules = sanitizeModuleSettings(organization.plan || 'free', settings.modules);
+      }
+      changes.settings = settings;
     }
     if (changes.member_emails) {
       changes.member_emails = [...new Set(
