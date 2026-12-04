@@ -5,7 +5,7 @@ import Forms from '@/pages/Forms';
 import MyForms from '@/pages/MyForms';
 
 export default function FormsHub() {
-  const { user } = useOutletContext();
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
   const isAdmin = ['admin', 'operations_manager', 'supervisor'].includes(user?.role);
   const requested = new URLSearchParams(window.location.search).get('tab');
   const [section, setSection] = useState(requested === 'my' ? 'my' : 'manage');
