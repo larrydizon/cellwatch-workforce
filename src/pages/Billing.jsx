@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PlanCard from '@/components/billing/PlanCard';
 import { openStripePage } from '@/lib/stripeCheckout';
+import ModuleSettingsCard from '@/components/billing/ModuleSettingsCard';
 
 const planLabels = { free: 'Free', starter: 'Starter', pro: 'Pro', enterprise: 'Enterprise' };
 const statusColors = {
@@ -129,6 +130,13 @@ export default function Billing() {
             {periodEnd ? ` on ${periodEnd}` : ' when the paid period ends'}. Open Manage billing to restart it.
           </p>
         </div>
+      )}
+
+      {org && (
+        <ModuleSettingsCard
+          org={org}
+          canEdit={isOwner || ['admin', 'operations_manager'].includes(user?.role)}
+        />
       )}
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
