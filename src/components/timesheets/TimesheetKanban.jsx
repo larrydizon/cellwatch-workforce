@@ -28,7 +28,7 @@ function groupEntries(entries, groupBy) {
         hours,
         approvedHours,
         pending,
-        entries: [...group.entries].sort((a, b) => new Date(b.clock_in) - new Date(a.clock_in)),
+        entries: [...group.entries].sort((a, b) => new Date(b.clock_in).getTime() - new Date(a.clock_in).getTime()),
       };
     })
     .sort((a, b) => b.hours - a.hours);
