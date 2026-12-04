@@ -34,6 +34,7 @@ const mobileNavItems = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
   { label: 'Employees', icon: Users, path: '/employees', ownerOnly: true },
   { label: 'My Profile', icon: UserIcon, path: '/profile' },
+  { label: 'AI Assistant', icon: ClipboardList, path: '/assistant', module: 'assistant' },
   { label: 'Schedule', icon: Calendar, path: '/schedule', module: 'schedule' },
   { label: 'Jobs', icon: Briefcase, path: '/jobs' },
   { label: 'Time Clock', icon: Clock, path: '/time-clock' },
