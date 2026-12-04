@@ -10,7 +10,7 @@ import CompanyLogo from './CompanyLogo';
 
 const navItems = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
-  { label: 'AI Assistant', icon: Sparkles, path: '/assistant', opsOnly: true, module: 'assistant' },
+  { label: 'AI Assistant', icon: Sparkles, path: '/assistant', module: 'assistant' },
   { label: 'Employees', icon: Users, path: '/employees', ownerOnly: true },
   { label: 'My Profile', icon: UserIcon, path: '/profile' },
   { label: 'Workforce Calendar', icon: Calendar, path: '/schedule', module: 'schedule' },
