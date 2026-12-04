@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { ClipboardCheck, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
+import VoiceInputButton from '@/components/common/VoiceInputButton';
 
 const newEntry = () => ({ job_id: ' ', job_title: '', work_done: '' });
 
@@ -186,12 +187,18 @@ export default function DailyReportModal({
 
               <div className="space-y-2">
                 <Label>Work done</Label>
-                <Textarea
-                  className="h-20"
-                  placeholder="What was completed on this job?"
-                  value={entry.work_done}
-                  onChange={(e) => setEntry(index, { work_done: e.target.value })}
-                />
+                <div className="flex items-end gap-2">
+                  <Textarea
+                    className="h-20"
+                    placeholder="What was completed on this job?"
+                    value={entry.work_done}
+                    onChange={(e) => setEntry(index, { work_done: e.target.value })}
+                  />
+                  <VoiceInputButton
+                    onTranscript={text => setEntry(index, { work_done: [entry.work_done, text].filter(Boolean).join(' ') })}
+                  />
+                </div>
+                <p className="text-[11px] text-muted-foreground">Dictate the work completed, then review it before submitting.</p>
               </div>
             </div>
           ))}
