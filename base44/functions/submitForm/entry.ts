@@ -96,6 +96,9 @@ export default async function (req: Request): Promise<Response> {
           assignment.form_template_id !== form.id) {
         return fail('Assignment does not belong to this employee and form', 403);
       }
+      if (assignment.job_id && assignment.job_id !== job?.id) {
+        return fail('This form is assigned to different work', 403);
+      }
       if (assignment.status !== 'pending' && assignment.status !== 'overdue') {
         return fail('Assignment is already completed', 409);
       }
