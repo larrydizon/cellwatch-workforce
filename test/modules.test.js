@@ -13,6 +13,15 @@ test('plan entitlement and company switches both control optional modules', () =
   assert.equal(isModuleEnabled({ plan: 'pro', settings: { modules: { payroll: false } } }, 'payroll'), false);
 });
 
+test('platform overrides grant or block subscriber modules without changing the plan', () => {
+  const granted = { plan: 'free', settings: { module_overrides: { payroll: true } } };
+  const blocked = { plan: 'pro', settings: { module_overrides: { payroll: false } } };
+  assert.equal(isModuleEnabled(granted, 'payroll'), true);
+  assert.equal(isModuleEnabled(blocked, 'payroll'), false);
+  assert.equal(isModuleEnabled(blocked, 'payroll', true), true);
+  assert.equal(moduleStates({ plan: 'free' }, true).assistant, true);
+});
+
 test('route mapping and module states protect direct navigation', () => {
   assert.equal(moduleForPath('/payroll'), 'payroll');
   assert.equal(moduleForPath('/forms?tab=my'), 'forms');
