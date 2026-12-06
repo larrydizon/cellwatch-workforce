@@ -1,15 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { base44 } from '@/api/base44Client';
 import { useOutletContext } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { AlertTriangle, ExternalLink } from 'lucide-react';
+import { AlertTriangle, LockKeyhole } from 'lucide-react';
 import { PLANS } from '@/lib/plans';
-import { toast } from 'sonner';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import PlanCard from '@/components/billing/PlanCard';
-import { openStripePage } from '@/lib/stripeCheckout';
-import ModuleSettingsCard from '@/components/billing/ModuleSettingsCard';
 
 const planLabels = { free: 'Free', starter: 'Starter', pro: 'Pro', enterprise: 'Enterprise' };
 const statusColors = {
@@ -20,83 +16,13 @@ const statusColors = {
 };
 
 export default function Billing() {
-  const { user, orgState } = /** @type {{ user: any, orgState: any }} */ (useOutletContext());
-  const queryClient = useQueryClient();
-  const [subscribing, setSubscribing] = useState(null);
-  const [openingPortal, setOpeningPortal] = useState(false);
+  const { user } = /** @type {{ user: any }} */ (useOutletContext());
 
   const { data: org } = useQuery({
     queryKey: ['my-org', user?.organization_id],
     queryFn: () => base44.entities.Organization.get(user.organization_id),
     enabled: !!user?.organization_id,
   });
-
-  // Returning from Checkout or from the billing portal: the webhook is the
-  // source of truth, so re-read the organization and clear the URL.
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const sessionId = params.get('session_id');
-    const fromPortal = params.get('portal');
-
-    if (sessionId) {
-      base44.functions.invoke('confirmSubscription', { sessionId }).then(() => {
-        queryClient.invalidateQueries({ queryKey: ['my-org'] });
-        toast.success('Subscription activated!');
-        window.history.replaceState({}, '', '/billing');
-      }).catch(() => toast.error('Could not confirm subscription'));
-      return;
-    }
-
-    if (fromPortal) {
-      queryClient.invalidateQueries({ queryKey: ['my-org'] });
-      toast.success('Billing updated');
-      window.history.replaceState({}, '', '/billing');
-    }
-  }, []);
-
-  const handleSubscribe = async (plan) => {
-    if (!plan.checkout) {
-      toast.error(plan.price === null ? 'Contact sales for an enterprise plan' : 'This plan does not require checkout');
-      return;
-    }
-
-    // Existing subscribers must change plans on their current Stripe
-    // subscription; starting another Checkout would create a duplicate charge.
-    if (org?.stripe_subscription_id) {
-      await handleManageBilling();
-      return;
-    }
-
-    setSubscribing(plan.key);
-    try {
-      await openStripePage(async () => {
-        const res = await base44.functions.invoke('createCheckoutSession', {
-          plan: plan.key,
-          returnUrl: window.location.origin,
-        });
-        return res.data.url;
-      });
-    } catch (e) {
-      toast.error(e.response?.data?.error || e.message || 'Failed to start checkout');
-    } finally {
-      setSubscribing(null);
-    }
-  };
-
-  // Card, invoices and cancellation all live in the provider's hosted portal.
-  const handleManageBilling = async () => {
-    setOpeningPortal(true);
-    try {
-      await openStripePage(async () => {
-        const res = await base44.functions.invoke('createPortalSession', { returnUrl: window.location.origin });
-        return res.data.url;
-      });
-    } catch (e) {
-      toast.error(e.response?.data?.error || e.message || 'Could not open the billing portal');
-    } finally {
-      setOpeningPortal(false);
-    }
-  };
 
   const isOwner = Boolean(
     org?.owner_email && user?.email
@@ -108,7 +34,7 @@ export default function Billing() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Billing & Plans</h1>
-        <p className="text-muted-foreground text-sm mt-1">Manage your organization's subscription</p>
+        <p className="text-muted-foreground text-sm mt-1">View your organization's subscription and included features</p>
       </div>
 
       {org && (
@@ -125,12 +51,7 @@ export default function Billing() {
               <p className="font-semibold">{planLabels[org.plan] || org.plan}</p>
             </div>
             <Badge className={statusColors[org.plan_status] || ''}>{org.plan_status}</Badge>
-            {isOwner && org.stripe_customer_id && (
-              <Button variant="outline" size="sm" className="gap-2" onClick={handleManageBilling} disabled={openingPortal}>
-                <ExternalLink className="h-4 w-4" />
-                {openingPortal ? 'Opening…' : 'Manage billing'}
-              </Button>
-            )}
+
           </div>
         </div>
       )}
@@ -140,17 +61,19 @@ export default function Billing() {
           <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
           <p>
             Your subscription is cancelled and the workspace moves to the Free plan
-            {periodEnd ? ` on ${periodEnd}` : ' when the paid period ends'}. Open Manage billing to restart it.
+            {periodEnd ? ` on ${periodEnd}` : ' when the paid period ends'}. Contact Cellwatch to change or restart the subscription.
           </p>
         </div>
       )}
 
       {org && (
-        <ModuleSettingsCard
-          org={org}
-          canEdit={isOwner || ['admin', 'operations_manager'].includes(user?.role)}
-          fullAccess={orgState?.isPlatformOwner === true}
-        />
+        <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm">
+          <LockKeyhole className="h-4 w-4 mt-0.5 flex-shrink-0 text-muted-foreground" />
+          <div>
+            <p className="font-medium">Subscription access is managed by Cellwatch</p>
+            <p className="text-muted-foreground">Company admins can use the features included in this plan. Plan, seat and module changes are controlled only from the Platform Console.</p>
+          </div>
+        </div>
       )}
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -158,19 +81,9 @@ export default function Billing() {
           const isCurrent = org?.plan === plan.key;
           return (
             <PlanCard key={plan.key} plan={plan}>
-              <Button
-                className="w-full"
-                variant={plan.highlighted ? 'default' : 'outline'}
-                disabled={isCurrent || subscribing !== null || openingPortal || (org && !isOwner)}
-                onClick={() => handleSubscribe(plan)}
-              >
-                {isCurrent ? 'Current Plan'
-                  : org && !isOwner ? 'Owner only'
-                  : plan.price === null ? 'Contact Sales'
-                  : subscribing === plan.key || openingPortal ? 'Redirecting...'
-                  : org?.stripe_subscription_id ? `Change to ${plan.name}`
-                  : `Subscribe to ${plan.name}`}
-              </Button>
+              <div className={`w-full rounded-md border px-3 py-2 text-center text-sm font-medium ${isCurrent ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>
+                {isCurrent ? 'Current plan' : 'Available by subscription'}
+              </div>
             </PlanCard>
           );
         })}
@@ -179,8 +92,8 @@ export default function Billing() {
       {!org && (
         <p className="text-xs text-muted-foreground text-center">Loading your organization…</p>
       )}
-      {org && !isOwner && (
-        <p className="text-xs text-muted-foreground text-center">Only the organization owner can change the billing plan.</p>
+      {org && (
+        <p className="text-xs text-muted-foreground text-center">Contact Cellwatch if your company needs a different plan or module.</p>
       )}
     </div>
   );
