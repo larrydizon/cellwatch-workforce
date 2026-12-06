@@ -23,8 +23,12 @@ export function isModuleEntitled(plan: string, key: string): boolean {
   return (PLAN_LEVEL[plan] ?? 0) >= (PLAN_LEVEL[minimum] ?? 0);
 }
 
-export function isModuleEnabled(organization: any, key: string): boolean {
-  if (key === 'timekeeping') return true;
+export const MODULE_KEYS = ['timekeeping', ...Object.keys(MODULE_MINIMUM_PLAN)];
+
+export function isModuleEnabled(organization: any, key: string, fullAccess = false): boolean {
+  if (key === 'timekeeping' || fullAccess) return true;
+  const override = organization?.settings?.module_overrides?.[key];
+  if (override === true || override === false) return override;
   if (!isModuleEntitled(String(organization?.plan || 'free'), key)) return false;
   return organization?.settings?.modules?.[key] !== false;
 }
