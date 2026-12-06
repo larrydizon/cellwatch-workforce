@@ -82,7 +82,8 @@ export default function AppLayout() {
   });
 
   const orgState = useOrganization(user);
-  const isAdmin = orgState.isPlatformOwner || isAdminUser(user, levels);
+  const hasWorkspaceAdmin = isAdminUser(user, levels);
+  const isAdmin = orgState.isPlatformOwner || hasWorkspaceAdmin;
   const modules = moduleStates(orgState.org, orgState.isPlatformOwner);
   const outlet = useOutlet({ user, orgState, modules });
   const activeModule = moduleForPath(location.pathname);
@@ -95,7 +96,7 @@ export default function AppLayout() {
   // promoted on their next visit, restoring the admin menu and Employees tab.
   useEffect(() => {
     const owner = orgState.org?.owner_email?.toLowerCase();
-    if (!user?.email || !user.organization_id || levelsLoading || isAdmin) return;
+    if (!user?.email || !user.organization_id || levelsLoading || hasWorkspaceAdmin) return;
     if (!owner || owner !== user.email.toLowerCase()) return;
     let cancelled = false;
     base44.functions
@@ -109,7 +110,7 @@ export default function AppLayout() {
     return () => {
       cancelled = true;
     };
-  }, [user?.email, user?.organization_id, levelsLoading, isAdmin, orgState.org?.owner_email]);
+  }, [user?.email, user?.organization_id, levelsLoading, hasWorkspaceAdmin, orgState.org?.owner_email]);
 
   useEffect(() => {
     setMobileOpen(false);
