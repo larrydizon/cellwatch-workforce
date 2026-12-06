@@ -1,6 +1,7 @@
 import Stripe from 'npm:stripe@17.7.0';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { planSeatLimit } from '../../shared/plans.ts';
+import { requirePlatformOwner } from '../../shared/platformOwner.ts';
 
 const SETTLED = new Set(['paid', 'no_payment_required']);
 
@@ -19,10 +20,11 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'Authentication required' }, { status: 401 });
     }
 
+    const denied = requirePlatformOwner(user);
+    if (denied) return denied;
+
     const org: any = await base44.asServiceRole.entities.Organization.get(user.organization_id);
-    if (!org || org.owner_email?.toLowerCase() !== user.email.toLowerCase()) {
-      return Response.json({ error: 'Forbidden' }, { status: 403 });
-    }
+    if (!org) return Response.json({ error: 'Workspace not found' }, { status: 404 });
 
     const { sessionId } = await req.json().catch(() => ({}));
     const secret = Deno.env.get('STRIPE_SECRET_KEY');
