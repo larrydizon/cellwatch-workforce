@@ -65,7 +65,7 @@ function describe(value: any): string {
   return value === null || value === undefined || value === '' ? 'not recorded' : String(value);
 }
 
-function detailSection(title: string, rows: any[], render: (row: any) => string, limit = 40): string {
+function detailSection(title: string, rows: any[], render: (row: any) => string, limit = 25): string {
   if (!rows.length) return `${title}: none recorded`;
   const shown = rows.slice(0, limit).map((row, index) => `${index + 1}. ${render(row)}`);
   const remainder = rows.length > limit ? `\n...and ${rows.length - limit} more records not shown in this snapshot.` : '';
@@ -228,13 +228,15 @@ export default async function (req: Request): Promise<Response> {
     let sources: any[] = [];
 
     if (isAdmin) {
-      const [staff, jobs, shifts, entries, leave, assignments, locations, presence, companySources] = await Promise.all([
+      const [staff, jobs, shifts, entries, leave, assignments] = await Promise.all([
         svc.entities.Employee.filter({ organization_id: organizationId }, 'full_name', 200).catch(() => []),
         svc.entities.Job.filter({ organization_id: organizationId }, '-created_date', 200).catch(() => []),
         svc.entities.Shift.filter({ organization_id: organizationId }, '-start_time', 200).catch(() => []),
         svc.entities.TimeEntry.filter({ organization_id: organizationId }, '-clock_in', 200).catch(() => []),
         svc.entities.LeaveRequest.filter({ organization_id: organizationId }, '-created_date', 100).catch(() => []),
         svc.entities.FormAssignment.filter({ organization_id: organizationId }, '-assigned_at', 200).catch(() => []),
+      ]);
+      const [locations, presence, companySources] = await Promise.all([
         svc.entities.LocationPoint.filter({ organization_id: organizationId }, '-captured_at', 200).catch(() => []),
         svc.entities.PresenceCheck.filter({ organization_id: organizationId }, '-captured_at', 200).catch(() => []),
         svc.entities.KnowledgeSource.filter({ organization_id: organizationId }, '-created_date', 20).catch(() => []),
@@ -269,13 +271,15 @@ export default async function (req: Request): Promise<Response> {
       ].join('\n\n');
     } else {
       const email = normalizeEmail(user.email);
-      const [employeeRows, allJobs, shifts, entries, leave, assignments, locations, presence, companySources] = await Promise.all([
+      const [employeeRows, allJobs, shifts, entries, leave, assignments] = await Promise.all([
         svc.entities.Employee.filter({ organization_id: organizationId, email }, '-created_date', 5).catch(() => []),
         svc.entities.Job.filter({ organization_id: organizationId }, '-created_date', 200).catch(() => []),
         svc.entities.Shift.filter({ organization_id: organizationId, assigned_to: email }, '-start_time', 100).catch(() => []),
         svc.entities.TimeEntry.filter({ organization_id: organizationId, employee_email: email }, '-clock_in', 100).catch(() => []),
         svc.entities.LeaveRequest.filter({ organization_id: organizationId, employee_email: email }, '-created_date', 50).catch(() => []),
         svc.entities.FormAssignment.filter({ organization_id: organizationId, employee_email: email }, '-assigned_at', 100).catch(() => []),
+      ]);
+      const [locations, presence, companySources] = await Promise.all([
         svc.entities.LocationPoint.filter({ organization_id: organizationId, employee_email: email }, '-captured_at', 20).catch(() => []),
         svc.entities.PresenceCheck.filter({ organization_id: organizationId, employee_email: email }, '-captured_at', 20).catch(() => []),
         svc.entities.KnowledgeSource.filter({ organization_id: organizationId }, '-created_date', 20).catch(() => []),
