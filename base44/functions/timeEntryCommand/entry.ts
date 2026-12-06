@@ -128,13 +128,13 @@ export default async function (req: Request): Promise<Response> {
         if (siteError) return fail(siteError, 409);
 
         const capturedAt = Number(body.location_captured_at);
-          const accuracy = Number(body.location_accuracy);
-          const freshGps = locationSource === 'gps'
-            && clockInPoint.clock_in_lat !== undefined
-            && Number.isFinite(capturedAt)
-            && Math.abs(Date.now() - capturedAt) <= 2 * 60 * 1000
-            && Number.isFinite(accuracy)
-            && accuracy >= 0;
+        const accuracy = Number(body.location_accuracy);
+        const freshGps = locationSource === 'gps'
+          && clockInPoint.clock_in_lat !== undefined
+          && Number.isFinite(capturedAt)
+          && Math.abs(Date.now() - capturedAt) <= 2 * 60 * 1000
+          && Number.isFinite(accuracy)
+          && accuracy >= 0;
         if (!freshGps) {
           return fail('A fresh device GPS location is required to clock in. Turn on precise location access and try again.', 409);
         }
