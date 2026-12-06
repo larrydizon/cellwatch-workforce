@@ -59,7 +59,7 @@ export default function MyForms() {
   // Search narrows whatever tab is open, without another round trip.
   const query = term.trim().toLowerCase();
   const matches = (text) => !query || String(text || '').toLowerCase().includes(query);
-  const visiblePending = pendingAssignments.filter(a => matches(`${a.form_title} ${a.form_type || ''}`));
+  const visiblePending = pendingAssignments.filter(a => matches(`${a.form_title} ${a.form_type || ''} ${a.job_title || ''}`));
   const visibleCompletedAssignments = completedAssignments.filter(a => matches(a.form_title));
   const visibleSubmissions = mySubmissions.filter(s => matches(`${s.form_title} ${s.form_type || ''}`));
   const visibleTrainings = myTrainings.filter(t => matches(`${t.title} ${t.issuer || ''} ${t.type || ''}`));
@@ -131,6 +131,7 @@ export default function MyForms() {
                     <p className="font-semibold truncate">{a.form_title}</p>
                     <div className="flex items-center gap-2 flex-wrap mt-1">
                       <Badge variant="outline" className="text-xs">{typeLabels[a.form_type] || 'Form'}</Badge>
+                      {a.job_title && <span className="text-xs text-muted-foreground">For {a.job_title}</span>}
                       {a.due_date && (
                         <span className={`text-xs flex items-center gap-1 ${isOverdue ? 'text-destructive font-medium' : isDueToday ? 'text-warning font-medium' : 'text-muted-foreground'}`}>
                           <Calendar className="h-3 w-3" />
