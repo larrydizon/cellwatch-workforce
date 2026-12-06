@@ -6,6 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Briefcase, Users, CreditCard, Clock, Archive, Building2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import WorkspaceDetailsForm from '@/components/owner/WorkspaceDetailsForm';
+import WorkspaceModuleAccess from '@/components/owner/WorkspaceModuleAccess';
 
 const money = (amount, currency, interval) => {
   if (amount === null || amount === undefined) return '—';
@@ -36,8 +38,8 @@ function Section({ icon: Icon, title, children }) {
   );
 }
 
-export default function WorkspaceDetailDialog({ tenant, onOpenChange }) {
-  const { data, isLoading } = useQuery({
+export default function WorkspaceDetailDialog({ tenant, onOpenChange, onChanged }) {
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ['owner-workspace', tenant?.id],
     queryFn: async () => {
       const response = await base44.functions.invoke('ownerConsole', {
@@ -52,6 +54,10 @@ export default function WorkspaceDetailDialog({ tenant, onOpenChange }) {
 
   const workspace = data?.workspace;
   const subscription = data?.subscription;
+  const handleSaved = async () => {
+    await refetch();
+    onChanged?.();
+  };
 
   return (
     <Dialog open={!!tenant} onOpenChange={onOpenChange}>
@@ -139,6 +145,12 @@ export default function WorkspaceDetailDialog({ tenant, onOpenChange }) {
                       : 'No paid subscription. This workspace has never checked out.'}
                   </p>
                 )}
+              </Section>
+              <Section icon={CreditCard} title="Owner controls">
+                <WorkspaceDetailsForm tenant={workspace} onSaved={handleSaved} />
+                <div className="mt-5 border-t border-border pt-5">
+                  <WorkspaceModuleAccess tenant={workspace} onSaved={handleSaved} />
+                </div>
               </Section>
             </TabsContent>
 
