@@ -121,12 +121,13 @@ export default async function (req: Request): Promise<Response> {
         return fail('GPS enforcement is on. This employee must clock in from their own device so their location can be verified.', 409);
       }
 
-      if (!actingForAnother) {
-        // Clock-in can be locked to the workspace site.
+      if (!actingForAnother && captureGps) {
+        // Site enforcement is part of the GPS module and cannot block a Free
+        // workspace that only has basic timekeeping.
         const siteError = clockInSiteError(settings, body.clock_in_lat, body.clock_in_lng);
         if (siteError) return fail(siteError, 409);
 
-        if (captureGps) {
+        {
           const capturedAt = Number(body.location_captured_at);
           const accuracy = Number(body.location_accuracy);
           const freshGps = locationSource === 'gps'
