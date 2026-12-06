@@ -56,7 +56,7 @@ export default function useOrganization(user) {
     org,
     isLoading,
     isPlatformOwner,
-    settings: orgSettings(org),
+    settings: orgSettings(org, isPlatformOwner),
     plan,
     planName: plan.name,
     status,
