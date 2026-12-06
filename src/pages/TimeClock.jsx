@@ -271,10 +271,8 @@ export default function TimeClock() {
       toast.error('Pre-start requirements could not be loaded. Please try again.');
       return;
     }
-    if (!status.prestarts?.length) {
-      toast.error('Ask your administrator to assign a pre-start form for your position before clocking in.');
-      return;
-    }
+    // If no pre-start is assigned for this employee and selected job, there is
+    // no form gate and clock-in continues normally.
     const blockers = arrival ? (status.before || []).filter(f => f.form_type !== 'prestart') : (status.before || []);
     if (blockers.length > 0) {
       // Employees must be onsite (location captured) to complete the pre-start check.
