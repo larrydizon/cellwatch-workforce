@@ -47,6 +47,7 @@ export default function CompleteFormModal({ form, assignment, open, onOpenChange
       answers: answerList,
       reused_from_submission_id: reuse?.id,
       no_new_hazards: reuse?.confirmed === true,
+      job_id: assignment?.job_id || undefined,
     });
   };
 
@@ -65,6 +66,10 @@ export default function CompleteFormModal({ form, assignment, open, onOpenChange
           <DialogTitle>{form.title}</DialogTitle>
           {form.description && <p className="text-sm text-muted-foreground mt-1">{form.description}</p>}
         </DialogHeader>
+
+        {assignment?.job_title && (
+          <p className="text-xs text-muted-foreground">Work: {assignment.job_title}</p>
+        )}
 
         {assignment?.due_date && (
           <p className="text-xs text-warning font-medium">
