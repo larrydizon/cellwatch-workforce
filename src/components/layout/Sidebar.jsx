@@ -32,8 +32,8 @@ const navItems = [
 
 export default function Sidebar({ collapsed, onToggle, user, isAdmin, org, modules = {} }) {
   const location = useLocation();
-  const hasAdminAccess = ['admin', 'operations_manager', 'supervisor'].includes(user?.role);
-  const hasCompanyControl = ['admin', 'operations_manager'].includes(user?.role);
+  const hasAdminAccess = isAdmin || ['admin', 'operations_manager', 'supervisor'].includes(user?.role);
+  const hasCompanyControl = isAdmin || ['admin', 'operations_manager'].includes(user?.role);
 
   return (
     <aside
