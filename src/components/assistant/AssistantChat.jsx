@@ -38,7 +38,7 @@ export default function AssistantChat({ isAdmin = false }) {
     try {
       let current;
       if (!fresh) {
-        const existing = rows(await base44.agents.listConversations({ agent_name: AGENT_NAME }));
+        const existing = rows(await base44.agents.listConversations());
         if (existing[0]?.id) current = await base44.agents.getConversation(existing[0].id);
       }
       if (!current) {
