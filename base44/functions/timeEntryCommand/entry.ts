@@ -137,7 +137,8 @@ export default async function (req: Request): Promise<Response> {
         }
       }
       const requirements = await prestartRequirements(svc, organization, employeeEmail, job);
-      if (!requirements.prestarts.length) return fail('A pre-start form must be configured for your position or assigned to you before clock-in. Ask your administrator to assign one.', 409);
+      // No applicable assignment means there is no pre-start gate. Forms are
+      // never guessed from a worker position or an unrelated job.
       const arrival = body.clock_in_source === 'arrival';
       if (arrival && (actingForAnother || !validArrival(job, body, employeeEmail))) return fail('A fresh, accurate location inside the enabled job radius is required for arrival clock-in', 409);
       // Only pre-starts may follow a validated arrival clock-in; other before-shift requirements remain gates.
