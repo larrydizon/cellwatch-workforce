@@ -14,8 +14,6 @@ export function previousDay(now: Date, timezone: string) {
 }
 export async function prestartRequirements(svc: any, org: any, email: string, job: any, now = new Date()) {
  const assignments = await readAll(svc.entities.FormAssignment, {organization_id: org.id, employee_email: email});
- const employees = await readAll(svc.entities.Employee, {organization_id: org.id, email});
- const position = employees[0]?.position || '';
  const templates = (await readAll(svc.entities.FormTemplate, {organization_id: org.id})).map(nzSafetyForm);
  // A pre-start is a clock-in gate only when an administrator explicitly
  // assigned it to this employee. Job-specific assignments apply only to that
