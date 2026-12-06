@@ -81,9 +81,9 @@ export default function AppLayout() {
     enabled: !!user?.organization_id,
   });
 
-  const isAdmin = isAdminUser(user, levels);
   const orgState = useOrganization(user);
-  const modules = moduleStates(orgState.org);
+  const isAdmin = orgState.isPlatformOwner || isAdminUser(user, levels);
+  const modules = moduleStates(orgState.org, orgState.isPlatformOwner);
   const outlet = useOutlet({ user, orgState, modules });
   const activeModule = moduleForPath(location.pathname);
   const routeEnabled = !activeModule || modules[activeModule];
@@ -131,7 +131,7 @@ export default function AppLayout() {
           </div>
           <nav className="py-4 px-2 space-y-1">
             {mobileNavItems.filter(item =>
-              (!item.adminOnly || ['admin', 'operations_manager', 'supervisor'].includes(user?.role)) &&
+              (!item.adminOnly || isAdmin || ['admin', 'operations_manager', 'supervisor'].includes(user?.role)) &&
               (!item.ownerOnly || isAdmin) &&
               (!item.module || modules[item.module])
             ).map((item) => {
