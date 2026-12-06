@@ -349,6 +349,43 @@ test('new employee invitation works when User cursor API is unavailable', async 
  assert.equal(r.body.entry.invite_status,'sent');
 });
 
+test('agent message approval is company-scoped and never sends during preparation', async()=>{
+ const f=fixture('boss');
+ const prepared=await f.invoke('prepareAgentMessage',{subject:'Clock-in reminder',message:'Please clock in for your scheduled job.',channel:'chat',recipients:'selected',emails:['worker@a.test','other@b.test']});
+ assert.equal(prepared.status,200);assert.equal(prepared.body.confirmation_required,true);assert.equal(prepared.body.recipient_count,1);
+ const approval=f.data.AgentMessageApproval[0];
+ assert.equal(approval.status,'pending');assert.deepEqual(approval.recipient_emails,['worker@a.test']);
+ assert.ok(!f.calls.some(call=>['Notification','Conversation','Message'].includes(String(call.name))));
+});
+
+test('employees cannot prepare or send agent team messages', async()=>{
+ const f=fixture('worker',{AgentMessageApproval:[{id:'approval',organization_id:'a',requested_by:'worker@a.test',status:'pending',expires_at:new Date(Date.now()+60000).toISOString()}]});
+ assert.equal((await f.invoke('prepareAgentMessage',{message:'Test'})).status,403);
+ assert.equal((await f.invoke('sendAgentMessage',{approval_id:'approval'})).status,403);
+});
+
+test('confirmed agent chat sends once and records the result', async()=>{
+ const f=fixture('boss');
+ const prepared=await f.invoke('prepareAgentMessage',{subject:'Daily update',message:'Please check your assigned work.',channel:'chat',recipients:'all'});
+ const sent=await f.invoke('sendAgentMessage',{approval_id:prepared.body.approval_id});
+ assert.equal(sent.status,200);assert.equal(sent.body.sent,true);assert.equal(sent.body.recipients,1);
+ assert.equal(f.data.AgentMessageApproval[0].status,'sent');
+ assert.equal(f.data.Notification.length,1);assert.equal(f.data.Conversation.length,1);assert.equal(f.data.Message.length,1);
+ const repeat=await f.invoke('sendAgentMessage',{approval_id:prepared.body.approval_id});
+ assert.equal(repeat.status,409);assert.match(repeat.body.error,/already sent/);
+});
+
+test('agent cannot directly send messages or write application entities',()=>{
+ const config=JSON.parse(fs.readFileSync('base44/agents/cellwatch_workforce.jsonc','utf8'));
+ const functions=config.tool_configs.map(tool=>tool.function_name);
+ assert.deepEqual(functions,['companyAssistant','prepareAgentMessage']);
+ assert.ok(!functions.includes('sendAgentMessage'));
+ assert.doesNotMatch(JSON.stringify(config),/entity_name|entities/);
+ const chat=fs.readFileSync('src/components/assistant/AssistantChat.jsx','utf8');
+ const toolCard=fs.readFileSync('src/components/assistant/AgentToolCall.jsx','utf8');
+ assert.match(chat,/base44\.agents\.addMessage/);assert.match(toolCard,/Confirm send/);assert.match(toolCard,/sendAgentMessage/);
+});
+
 function prestartFixture(actor='worker') {
  const f=fixture(actor,{Job:[{id:'job',organization_id:'a',title:'Fibre installation',site_address:'1 Test Road',assigned_workers:['worker@a.test'],arrival_prompt_enabled:true,arrival_lat:-36.85,arrival_lng:174.76,arrival_radius_m:150}],FormTemplate:[{id:'pre',organization_id:'a',title:'Daily pre-start',form_type:'prestart',is_active:true,questions:[]}],FormAssignment:[{id:'assign',organization_id:'a',form_template_id:'pre',form_type:'prestart',employee_email:'worker@a.test',job_id:'job',status:'pending'}]});
  return f;
