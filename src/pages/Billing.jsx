@@ -59,6 +59,14 @@ export default function Billing() {
       toast.error(plan.price === null ? 'Contact sales for an enterprise plan' : 'This plan does not require checkout');
       return;
     }
+
+    // Existing subscribers must change plans on their current Stripe
+    // subscription; starting another Checkout would create a duplicate charge.
+    if (org?.stripe_subscription_id) {
+      await handleManageBilling();
+      return;
+    }
+
     setSubscribing(plan.key);
     try {
       await openStripePage(async () => {
@@ -152,13 +160,14 @@ export default function Billing() {
               <Button
                 className="w-full"
                 variant={plan.highlighted ? 'default' : 'outline'}
-                disabled={isCurrent || subscribing !== null || (org && !isOwner)}
+                disabled={isCurrent || subscribing !== null || openingPortal || (org && !isOwner)}
                 onClick={() => handleSubscribe(plan)}
               >
                 {isCurrent ? 'Current Plan'
                   : org && !isOwner ? 'Owner only'
                   : plan.price === null ? 'Contact Sales'
-                  : subscribing === plan.key ? 'Redirecting...'
+                  : subscribing === plan.key || openingPortal ? 'Redirecting...'
+                  : org?.stripe_subscription_id ? `Change to ${plan.name}`
                   : `Subscribe to ${plan.name}`}
               </Button>
             </PlanCard>
