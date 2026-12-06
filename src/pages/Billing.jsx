@@ -20,7 +20,7 @@ const statusColors = {
 };
 
 export default function Billing() {
-  const { user } = /** @type {{ user: any }} */ (useOutletContext());
+  const { user, orgState } = /** @type {{ user: any, orgState: any }} */ (useOutletContext());
   const queryClient = useQueryClient();
   const [subscribing, setSubscribing] = useState(null);
   const [openingPortal, setOpeningPortal] = useState(false);
@@ -149,6 +149,7 @@ export default function Billing() {
         <ModuleSettingsCard
           org={org}
           canEdit={isOwner || ['admin', 'operations_manager'].includes(user?.role)}
+          fullAccess={orgState?.isPlatformOwner === true}
         />
       )}
 
