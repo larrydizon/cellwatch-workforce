@@ -17,14 +17,18 @@ export async function prestartRequirements(svc: any, org: any, email: string, jo
  const employees = await readAll(svc.entities.Employee, {organization_id: org.id, email});
  const position = employees[0]?.position || '';
  const templates = (await readAll(svc.entities.FormTemplate, {organization_id: org.id})).map(nzSafetyForm);
- const assigned = new Set(assignments.map((a: any) => a.form_template_id));
- const prestarts = templates.filter((f: any) => f.is_active !== false && f.form_type === 'prestart' &&
-  (assigned.has(f.id) || ((!f.industry || f.industry === position) && (!(f.job_types || []).length || f.job_types.includes(job?.job_type)))));
+ // A pre-start is a clock-in gate only when an administrator explicitly
+ // assigned it to this employee. Job-specific assignments apply only to that
+ // selected job; an assignment without a job is an intentional all-work rule.
+ const applicableAssignments = assignments.filter((a: any) => !a.job_id || a.job_id === job?.id);
+ const assigned = new Set(applicableAssignments.map((a: any) => a.form_template_id));
+ const prestarts = templates.filter((f: any) =>
+  f.is_active !== false && f.form_type === 'prestart' && assigned.has(f.id));
  const timezone = org.timezone || 'Pacific/Auckland';
  const today = workDay(now, timezone);
  const submissions = job ? await readAll(svc.entities.FormSubmission, {organization_id: org.id, employee_email: email, job_id: job.id}) : [];
  const completed = new Set(submissions.filter((s: any) => workDay(s.submitted_at, timezone) === today && s.safe_to_start === true).map((s: any) => s.form_template_id));
- const pending = assignments.filter((a: any) => ['pending','overdue'].includes(a.status));
+ const pending = applicableAssignments.filter((a: any) => ['pending','overdue'].includes(a.status));
  const other = templates.filter((f: any) => f.is_active !== false && f.form_type !== 'prestart' && f.form_type !== 'induction' && pending.some((a: any) => a.form_template_id === f.id));
  return {prestarts, before: [...prestarts.filter((f: any) => !completed.has(f.id)), ...other.filter((f: any) => formTiming(f) === 'before_clockin')],
  after: other.filter((f: any) => formTiming(f) === 'after_clockin'), assignments: pending};
