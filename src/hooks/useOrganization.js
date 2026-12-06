@@ -9,6 +9,16 @@ export const TRIAL_GRACE_DAYS = 3;
 export default function useOrganization(user) {
   const orgId = user?.organization_id;
 
+  const { data: ownerStatus } = useQuery({
+    queryKey: ['platform-owner-status'],
+    queryFn: async () => (await base44.functions.invoke('platformOwnerStatus', {})).data,
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+    enabled: !!user?.email,
+  });
+
+  const isPlatformOwner = ownerStatus?.is_platform_owner === true;
+
   const { data: org, isLoading } = useQuery({
     queryKey: ['my-org', orgId],
     queryFn: () => base44.entities.Organization.get(orgId),
@@ -33,17 +43,19 @@ export default function useOrganization(user) {
 
   // Mixed enforcement: seat overage is hard-blocked, a lapsed trial drops
   // owners/admins to read-only after the grace window.
-  const isReadOnly =
+  const isReadOnly = !isPlatformOwner && (
     (status === 'trial' && graceEnds !== null && now > graceEnds) ||
     status === 'past_due' ||
-    status === 'canceled';
+    status === 'canceled'
+  );
 
   const seatsUsed = seatCount;
-  const seatsFull = seatLimit !== null && seatsUsed >= seatLimit;
+  const seatsFull = !isPlatformOwner && seatLimit !== null && seatsUsed >= seatLimit;
 
   return {
     org,
     isLoading,
+    isPlatformOwner,
     settings: orgSettings(org),
     plan,
     planName: plan.name,
