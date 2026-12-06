@@ -5,8 +5,8 @@ import AssistantChat from '@/components/assistant/AssistantChat';
 import KnowledgeSourcesPanel from '@/components/assistant/KnowledgeSourcesPanel';
 
 export default function CompanyAssistant() {
-  const { user } = /** @type {{ user: any }} */ (useOutletContext());
-  const isAdmin = ['admin', 'operations_manager'].includes(user?.role);
+  const { user, orgState } = /** @type {{ user: any, orgState: any }} */ (useOutletContext());
+  const isAdmin = orgState?.isPlatformOwner === true || ['admin', 'operations_manager'].includes(user?.role);
 
   return (
     <div className="space-y-6">
