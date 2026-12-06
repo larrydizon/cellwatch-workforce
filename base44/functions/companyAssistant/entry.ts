@@ -2,6 +2,7 @@ import { requireMembership } from '../../shared/membership.ts';
 import { fetchPublicPage } from '../../shared/safeFetch.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
 import { isModuleEnabled } from '../../shared/modules.ts';
+import { isPlatformOwner } from '../../shared/platformOwner.ts';
 
 // Role-scoped AI assistant. Administrators receive a company snapshot;
 // employees receive only records belonging to their own email address.
@@ -96,9 +97,10 @@ export default async function (req: Request): Promise<Response> {
     const svc = base44.asServiceRole;
     const body: any = await req.json().catch(() => ({}));
     const action = String(body.action || 'ask');
-    const isAdmin = ADMIN_ROLES.has(String(user.role || ''));
+    const platformOwner = isPlatformOwner(user);
+    const isAdmin = platformOwner || ADMIN_ROLES.has(String(user.role || ''));
     const organization: any = await svc.entities.Organization.get(organizationId).catch(() => null);
-    if (!organization || !isModuleEnabled(organization, 'assistant')) {
+    if (!organization || !isModuleEnabled(organization, 'assistant', platformOwner)) {
       return Response.json({ error: 'The AI Assistant module is not enabled for this company' }, { status: 403 });
     }
     if (action !== 'ask' && !isAdmin) {
