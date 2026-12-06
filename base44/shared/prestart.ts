@@ -17,8 +17,12 @@ export async function prestartRequirements(svc: any, org: any, email: string, jo
  const templates = (await readAll(svc.entities.FormTemplate, {organization_id: org.id})).map(nzSafetyForm);
  // A pre-start is a clock-in gate only when an administrator explicitly
  // assigned it to this employee. Job-specific assignments apply only to that
- // selected job; an assignment without a job is an intentional all-work rule.
- const applicableAssignments = assignments.filter((a: any) => !a.job_id || a.job_id === job?.id);
+ // selected job. A general assignment applies only when the selected work is
+ // actually assigned to this employee.
+ const assignedToJob = (job?.assigned_workers || []).some(
+  (worker: any) => String(worker).trim().toLowerCase() === email);
+ const applicableAssignments = assignments.filter((a: any) =>
+  a.job_id ? a.job_id === job?.id : assignedToJob);
  const assigned = new Set(applicableAssignments.map((a: any) => a.form_template_id));
  const prestarts = templates.filter((f: any) =>
   f.is_active !== false && f.form_type === 'prestart' && assigned.has(f.id));
