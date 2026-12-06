@@ -70,8 +70,9 @@ export default function Billing() {
       });
     } catch (e) {
       toast.error(e.response?.data?.error || e.message || 'Failed to start checkout');
+    } finally {
+      setSubscribing(null);
     }
-    setSubscribing(null);
   };
 
   // Card, invoices and cancellation all live in the provider's hosted portal.
@@ -84,11 +85,15 @@ export default function Billing() {
       });
     } catch (e) {
       toast.error(e.response?.data?.error || e.message || 'Could not open the billing portal');
+    } finally {
+      setOpeningPortal(false);
     }
-    setOpeningPortal(false);
   };
 
-  const isOwner = org?.owner_email === user?.email;
+  const isOwner = Boolean(
+    org?.owner_email && user?.email
+    && org.owner_email.trim().toLowerCase() === user.email.trim().toLowerCase()
+  );
   const periodEnd = org?.current_period_end ? new Date(org.current_period_end).toLocaleDateString() : null;
 
   return (
