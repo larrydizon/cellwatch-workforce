@@ -6,6 +6,8 @@ import { SHIFT_LIMIT_HOURS } from '../../shared/shiftLimits.ts';
 import { writeAudit } from '../../shared/audit.ts';
 import { isWorkspaceReadOnly } from '../../shared/access.ts';
 import { clockInSiteError } from '../../shared/geofence.ts';
+import { isModuleEnabled } from '../../shared/modules.ts';
+import { isPlatformOwner } from '../../shared/platformOwner.ts';
 
 const MANAGER_ROLES = new Set(['admin', 'operations_manager', 'supervisor']);
 const MAX_SHIFT_HOURS = 24;
@@ -99,9 +101,11 @@ export default async function (req: Request): Promise<Response> {
       }
 
       const settings = organization?.settings || {};
-      // A workspace that never saved the setting runs with the same default the
-      // screens show: GPS enforcement on. Only an explicit false turns it off.
-      const captureGps = settings.capture_gps !== false;
+      // GPS can only be enforced when the workspace is entitled to the module
+      // (or the platform owner explicitly enabled it). Free workspaces retain
+      // basic timekeeping without being blocked by a location they cannot use.
+      const captureGps = isModuleEnabled(organization, 'gps', isPlatformOwner(user))
+        && settings.capture_gps !== false;
       // Job selection applies to self-service and manager-assisted clock-in.
       if (!job) {
         return fail('Select the job you are working on before clocking in', 409);
