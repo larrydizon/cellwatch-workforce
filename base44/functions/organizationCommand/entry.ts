@@ -177,6 +177,10 @@ export default async function (req: Request): Promise<Response> {
       if (settings.modules !== undefined) {
         settings.modules = sanitizeModuleSettings(organization.plan || 'free', settings.modules);
       }
+      // Platform-console overrides are privileged. Company owners and admins may
+      // manage their entitled toggles, but cannot grant themselves paid modules
+      // or remove a console-enforced restriction.
+      settings.module_overrides = organization.settings?.module_overrides || {};
       changes.settings = settings;
     }
     if (changes.member_emails) {
