@@ -27,9 +27,9 @@ export const DEFAULT_ORG_SETTINGS = {
   presence_interval_ms: 900000,
 };
 
-export function orgSettings(org) {
+export function orgSettings(org, fullAccess = false) {
   const settings = { ...DEFAULT_ORG_SETTINGS, ...(org?.settings || {}) };
-  if (!isModuleEnabled(org, 'gps')) {
+  if (!isModuleEnabled(org, 'gps', fullAccess)) {
     settings.capture_gps = false;
     settings.geofence_enabled = false;
     settings.tracking_interval_ms = 0;
