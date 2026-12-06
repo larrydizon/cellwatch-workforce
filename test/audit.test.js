@@ -308,13 +308,27 @@ test('new employee invitation works when User cursor API is unavailable', async 
 });
 
 function prestartFixture(actor='worker') {
- const f=fixture(actor,{Job:[{id:'job',organization_id:'a',title:'Fibre installation',site_address:'1 Test Road',assigned_workers:['worker@a.test'],arrival_prompt_enabled:true,arrival_lat:-36.85,arrival_lng:174.76,arrival_radius_m:150}],FormTemplate:[{id:'pre',organization_id:'a',title:'Daily pre-start',form_type:'prestart',is_active:true,questions:[]}]});
+ const f=fixture(actor,{Job:[{id:'job',organization_id:'a',title:'Fibre installation',site_address:'1 Test Road',assigned_workers:['worker@a.test'],arrival_prompt_enabled:true,arrival_lat:-36.85,arrival_lng:174.76,arrival_radius_m:150}],FormTemplate:[{id:'pre',organization_id:'a',title:'Daily pre-start',form_type:'prestart',is_active:true,questions:[]}],FormAssignment:[{id:'assign',organization_id:'a',form_template_id:'pre',form_type:'prestart',employee_email:'worker@a.test',job_id:'job',status:'pending'}]});
  return f;
 }
 function readyAnswers(f, overrides={}) {
  const form=f.load('base44/shared/nzSafety.ts').nzSafetyForm(f.data.FormTemplate[0]);
  return form.questions.map(q=>({question_id:q.id,question_label:q.label,answer:overrides[q.id] ?? (q.id==='nz_ready'?'Yes - ready to start safely':q.id==='nz_fitness'?'Yes, safe for the planned tasks':q.type==='signature'?'Worker signed today':'Reviewed for this job today')}));
 }
+test('no assigned pre-start means no form gate before clock-in', async()=>{
+ const f=prestartFixture();f.data.Organization[0].settings={capture_gps:false};f.data.FormAssignment=[];
+ const result=await f.invoke('timeEntryCommand',{action:'clock_in',job_id:'job'});
+ assert.equal(result.status,200);
+});
+test('a pre-start assigned to different work does not block clock-in', async()=>{
+ const f=prestartFixture();f.data.Organization[0].settings={capture_gps:false};f.data.FormAssignment[0].job_id='other-job';
+ assert.equal((await f.invoke('timeEntryCommand',{action:'clock_in',job_id:'job'})).status,200);
+});
+test('a general pre-start applies only to work assigned to that employee', async()=>{
+ const f=prestartFixture();f.data.Organization[0].settings={capture_gps:false};delete f.data.FormAssignment[0].job_id;
+ f.data.Job[0].assigned_workers=['someone-else@a.test'];
+ assert.equal((await f.invoke('timeEntryCommand',{action:'clock_in',job_id:'job'})).status,200);
+});
 test('manual and manager clock-in require today safe pre-start for selected job', async()=>{
  for(const actor of ['worker','boss']){
  const f=prestartFixture(actor);f.data.Organization[0].settings={capture_gps:false};const action=actor==='worker'?'clock_in':'admin_clock_in';
