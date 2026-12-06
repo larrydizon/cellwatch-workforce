@@ -19,15 +19,17 @@ export function isModuleEntitled(plan, key) {
   return (PLAN_LEVEL[plan] ?? 0) >= (PLAN_LEVEL[module.minimumPlan] ?? 0);
 }
 
-export function isModuleEnabled(org, key) {
+export function isModuleEnabled(org, key, fullAccess = false) {
   const module = MODULES.find(item => item.key === key);
-  if (!module || module.core) return true;
+  if (!module || module.core || fullAccess) return true;
+  const override = org?.settings?.module_overrides?.[key];
+  if (override === true || override === false) return override;
   if (!isModuleEntitled(org?.plan || 'free', key)) return false;
   return org?.settings?.modules?.[key] !== false;
 }
 
-export function moduleStates(org) {
-  return Object.fromEntries(MODULES.map(module => [module.key, isModuleEnabled(org, module.key)]));
+export function moduleStates(org, fullAccess = false) {
+  return Object.fromEntries(MODULES.map(module => [module.key, isModuleEnabled(org, module.key, fullAccess)]));
 }
 
 const ROUTES = {
