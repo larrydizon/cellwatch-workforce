@@ -89,6 +89,7 @@ export default function EmployeeFormsModal({ employee, open, onOpenChange }) {
                         <p className="text-sm font-medium truncate">{a.form_title}</p>
                         <div className="flex items-center gap-2 flex-wrap">
                           <Badge variant="outline" className="text-[10px]">{typeLabels[a.form_type] || 'Form'}</Badge>
+                          {a.job_title && <span className="text-[11px] text-muted-foreground">For {a.job_title}</span>}
                           {a.due_date && (
                             <span className={`text-[11px] flex items-center gap-1 ${isOverdue ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>
                               <Calendar className="h-3 w-3" />
