@@ -6,7 +6,7 @@ import { useOutletContext } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Check, X, Download, FileText, DollarSign, Pencil } from 'lucide-react';
+import { Check, X, Download, FileText, DollarSign, Pencil, Printer } from 'lucide-react';
 import moment from 'moment';
 import { toast } from 'sonner';
 import { exportPayrollCSV } from '@/lib/payrollExport';
@@ -151,6 +151,9 @@ export default function Timesheets() {
           <p className="text-sm text-muted-foreground mt-1">{entries.length} entries</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => window.print()} className="gap-2">
+            <Printer className="h-4 w-4" /> Print
+          </Button>
           <Button variant="outline" onClick={exportCSV} className="gap-2">
             <Download className="h-4 w-4" /> Export CSV
           </Button>
