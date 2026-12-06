@@ -65,6 +65,23 @@ function describe(value: any): string {
   return value === null || value === undefined || value === '' ? 'not recorded' : String(value);
 }
 
+function detailSection(title: string, rows: any[], render: (row: any) => string, limit = 40): string {
+  if (!rows.length) return `${title}: none recorded`;
+  const shown = rows.slice(0, limit).map((row, index) => `${index + 1}. ${render(row)}`);
+  const remainder = rows.length > limit ? `\n...and ${rows.length - limit} more records not shown in this snapshot.` : '';
+  return `${title} (${rows.length})\n${shown.join('\n')}${remainder}`;
+}
+
+function latestPerEmployee(rows: any[]): any[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const email = normalizeEmail(row.employee_email);
+    if (!email || seen.has(email)) return false;
+    seen.add(email);
+    return true;
+  });
+}
+
 function decodeBase64File(value: string): Uint8Array {
   const clean = String(value || '').replace(/^data:[^;]*;base64,/, '').replace(/\s+/g, '');
   if (!clean) return new Uint8Array();
@@ -211,42 +228,56 @@ export default async function (req: Request): Promise<Response> {
     let sources: any[] = [];
 
     if (isAdmin) {
-      const [staff, jobStatus, openShifts, pendingLeave, formCount, companySources] = await Promise.all([
+      const [staff, jobs, shifts, entries, leave, assignments, locations, presence, companySources] = await Promise.all([
         svc.entities.Employee.filter({ organization_id: organizationId }, 'full_name', 200).catch(() => []),
-        svc.entities.Job.aggregate({ query: { organization_id: organizationId }, groupBy: 'status' }).catch(() => ({ rows: [] })),
-        svc.entities.TimeEntry.count({ organization_id: organizationId, status: 'active' }).catch(() => 0),
-        svc.entities.LeaveRequest.count({ organization_id: organizationId, status: 'pending' }).catch(() => 0),
-        svc.entities.FormTemplate.count({ organization_id: organizationId }).catch(() => 0),
+        svc.entities.Job.filter({ organization_id: organizationId }, '-created_date', 200).catch(() => []),
+        svc.entities.Shift.filter({ organization_id: organizationId }, '-start_time', 200).catch(() => []),
+        svc.entities.TimeEntry.filter({ organization_id: organizationId }, '-clock_in', 200).catch(() => []),
+        svc.entities.LeaveRequest.filter({ organization_id: organizationId }, '-created_date', 100).catch(() => []),
+        svc.entities.FormAssignment.filter({ organization_id: organizationId }, '-assigned_at', 200).catch(() => []),
+        svc.entities.LocationPoint.filter({ organization_id: organizationId }, '-captured_at', 200).catch(() => []),
+        svc.entities.PresenceCheck.filter({ organization_id: organizationId }, '-captured_at', 200).catch(() => []),
         svc.entities.KnowledgeSource.filter({ organization_id: organizationId }, '-created_date', 20).catch(() => []),
       ]);
       sources = listItems(companySources);
       const people = listItems(staff);
+      const jobRows = listItems(jobs);
+      const shiftRows = listItems(shifts);
+      const timeRows = listItems(entries);
+      const leaveRows = listItems(leave);
+      const formRows = listItems(assignments);
+      const locationRows = latestPerEmployee(listItems(locations));
+      const presenceRows = latestPerEmployee(listItems(presence));
       const active = people.filter((person: any) => person.is_active !== false);
-      const jobLines = (jobStatus?.rows || [])
-        .map((row: any) => `${row.status || 'unknown'}: ${Number(row.count) || 0}`)
-        .join(', ') || 'no jobs recorded';
+      const activeShifts = timeRows.filter((entry: any) => entry.status === 'active');
+      const pendingTime = timeRows.filter((entry: any) => entry.status === 'pending_approval');
+      const approvedTime = timeRows.filter((entry: any) => entry.status === 'approved');
       snapshot = [
-        `Access scope: company administrator — company-wide records`,
-        `Company: ${describe(organization?.name)}`,
-        `Industry: ${describe(organization?.industry)}`,
-        `Plan: ${describe(organization?.plan)} (${describe(organization?.plan_status)})`,
-        `People: ${people.length} on the books, ${active.length} active`,
-        `Roles: ${['admin', 'operations_manager', 'supervisor', 'user'].map((role) => `${role} ${people.filter((p: any) => (p.role || 'user') === role).length}`).join(', ')}`,
-        `Jobs by status: ${jobLines}`,
-        `Shifts currently open: ${openShifts}`,
-        `Pending leave requests: ${pendingLeave}`,
-        `Form templates: ${formCount}`,
-      ].join('\n');
+        `Access scope: company administrator — company-wide records for this workspace only`,
+        `Snapshot generated: ${new Date().toISOString()}; company timezone: ${describe(organization?.timezone)}`,
+        `Company: ${describe(organization?.name)}; industry: ${describe(organization?.industry)}; plan: ${describe(organization?.plan)} (${describe(organization?.plan_status)})`,
+        `Summary: ${people.length} people, ${active.length} active employees, ${activeShifts.length} clocked in, ${pendingTime.length} time entries needing approval, ${approvedTime.length} approved time entries in loaded history, ${leaveRows.filter((item: any) => item.status === 'pending').length} pending leave requests, ${formRows.filter((item: any) => ['pending', 'overdue'].includes(item.status)).length} forms pending or overdue.`,
+        detailSection('EMPLOYEES', people, (person: any) => `${describe(person.full_name)} <${describe(person.email)}> | role ${describe(person.role)} | position ${describe(person.position || person.job_title)} | team ${describe(person.team)} | ${person.is_active === false ? 'inactive' : 'active'}`),
+        detailSection('JOBS', jobRows, (job: any) => `${describe(job.title)} [${describe(job.job_number)}] | status ${describe(job.status)} | client ${describe(job.client_name)} | site ${describe(job.site_address)} | dates ${describe(job.start_date)} to ${describe(job.end_date)} | assigned ${Array.isArray(job.assigned_workers) && job.assigned_workers.length ? job.assigned_workers.join(', ') : 'nobody'}`),
+        detailSection('SCHEDULED SHIFTS', shiftRows, (shift: any) => `${describe(shift.assigned_name || shift.assigned_to)} | ${describe(shift.title)} | job ${describe(shift.job_title)} | ${describe(shift.start_time)} to ${describe(shift.end_time)} | status ${describe(shift.status)} | site ${describe(shift.site_address)}`),
+        detailSection('TIME ENTRIES', timeRows, (entry: any) => `${describe(entry.employee_name || entry.employee_email)} | job ${describe(entry.job_title)} | in ${describe(entry.clock_in)} | out ${describe(entry.clock_out)} | hours ${describe(entry.total_hours)} | break ${describe(entry.break_minutes)} min | status ${describe(entry.status)} | clock-in location ${entry.clock_in_lat === undefined ? 'not recorded' : `${entry.clock_in_lat}, ${entry.clock_in_lng}`}`),
+        detailSection('LEAVE REQUESTS', leaveRows, (item: any) => `${describe(item.employee_name || item.employee_email)} | ${describe(item.leave_type || item.type)} | ${describe(item.start_date)} to ${describe(item.end_date)} | status ${describe(item.status)}`),
+        detailSection('FORM ASSIGNMENTS', formRows, (item: any) => `${describe(item.employee_name || item.employee_email)} | ${describe(item.form_title || item.form_type)} | job ${describe(item.job_title)} | due ${describe(item.due_date)} | status ${describe(item.status)}`),
+        detailSection('LATEST GPS BY EMPLOYEE', locationRows, (point: any) => `${describe(point.employee_name || point.employee_email)} | ${describe(point.latitude)}, ${describe(point.longitude)} | accuracy ${describe(point.accuracy)}m | captured ${describe(point.captured_at)}`),
+        detailSection('LATEST PRESENCE CHECK BY EMPLOYEE', presenceRows, (check: any) => `${describe(check.employee_name || check.employee_email)} | ${describe(check.check_type)} | captured ${describe(check.captured_at)} | device ${describe(check.device_label)} | note ${describe(check.note)}`),
+        'Important: clocked in means an active TimeEntry. Do not claim a person is logged into the app or online because login-session state is not recorded here.',
+      ].join('\n\n');
     } else {
       const email = normalizeEmail(user.email);
-      const [employeeRows, allJobs, shifts, entries, leave, assignments, locations, companySources] = await Promise.all([
+      const [employeeRows, allJobs, shifts, entries, leave, assignments, locations, presence, companySources] = await Promise.all([
         svc.entities.Employee.filter({ organization_id: organizationId, email }, '-created_date', 5).catch(() => []),
         svc.entities.Job.filter({ organization_id: organizationId }, '-created_date', 200).catch(() => []),
-        svc.entities.Shift.filter({ organization_id: organizationId, employee_email: email }, '-start_time', 100).catch(() => []),
+        svc.entities.Shift.filter({ organization_id: organizationId, assigned_to: email }, '-start_time', 100).catch(() => []),
         svc.entities.TimeEntry.filter({ organization_id: organizationId, employee_email: email }, '-clock_in', 100).catch(() => []),
         svc.entities.LeaveRequest.filter({ organization_id: organizationId, employee_email: email }, '-created_date', 50).catch(() => []),
         svc.entities.FormAssignment.filter({ organization_id: organizationId, employee_email: email }, '-assigned_at', 100).catch(() => []),
-        svc.entities.LocationPoint.filter({ organization_id: organizationId, employee_email: email }, '-recorded_at', 5).catch(() => []),
+        svc.entities.LocationPoint.filter({ organization_id: organizationId, employee_email: email }, '-captured_at', 20).catch(() => []),
+        svc.entities.PresenceCheck.filter({ organization_id: organizationId, employee_email: email }, '-captured_at', 20).catch(() => []),
         svc.entities.KnowledgeSource.filter({ organization_id: organizationId }, '-created_date', 20).catch(() => []),
       ]);
       sources = listItems(companySources);
@@ -255,27 +286,29 @@ export default async function (req: Request): Promise<Response> {
       const ownShifts = listItems(shifts);
       const ownLeave = listItems(leave);
       const ownAssignments = listItems(assignments);
+      const ownLocations = listItems(locations);
+      const ownPresence = listItems(presence);
       const assignedJobs = listItems(allJobs).filter((job: any) => {
-        const assigned = Array.isArray(job.assigned_employees) ? job.assigned_employees.map(normalizeEmail) : [];
-        return assigned.includes(email) || normalizeEmail(job.employee_email) === email || normalizeEmail(job.assigned_to) === email;
+        const assigned = Array.isArray(job.assigned_workers) ? job.assigned_workers.map(normalizeEmail) : [];
+        return assigned.includes(email);
       });
-      const latestLocation = listItems(locations)[0];
       const approvedHours = ownEntries
         .filter((entry: any) => entry.status === 'approved')
         .reduce((sum: number, entry: any) => sum + Number(entry.total_hours || 0), 0);
       snapshot = [
         `Access scope: employee — only records belonging to ${email}. Never discuss another employee's records.`,
+        `Snapshot generated: ${new Date().toISOString()}; company timezone: ${describe(organization?.timezone)}`,
         `Company: ${describe(organization?.name)}`,
-        `Employee: ${describe(employee.full_name || user.full_name)}`,
-        `Position: ${describe(employee.position || employee.job_title || user.position)}`,
-        `Assigned jobs: ${assignedJobs.map((job: any) => job.title || job.name).filter(Boolean).join(', ') || 'none recorded'}`,
-        `Scheduled shifts: ${ownShifts.length}`,
-        `Time entries: ${ownEntries.length}; approved hours in loaded history: ${approvedHours.toFixed(2)}`,
-        `Active clock-in: ${ownEntries.some((entry: any) => entry.status === 'active') ? 'yes' : 'no'}`,
-        `Leave requests: ${ownLeave.length}; pending: ${ownLeave.filter((item: any) => item.status === 'pending').length}`,
-        `Forms assigned: ${ownAssignments.length}; pending: ${ownAssignments.filter((item: any) => ['pending', 'overdue'].includes(item.status)).length}`,
-        `Latest recorded location: ${latestLocation ? `${describe(latestLocation.lat ?? latestLocation.latitude)}, ${describe(latestLocation.lng ?? latestLocation.longitude)} at ${describe(latestLocation.recorded_at || latestLocation.created_date)}` : 'none recorded'}`,
-      ].join('\n');
+        `Employee: ${describe(employee.full_name || user.full_name)}; position: ${describe(employee.position || employee.job_title || user.position)}; team: ${describe(employee.team)}`,
+        `Summary: ${assignedJobs.length} assigned jobs, ${ownShifts.length} scheduled shifts, ${ownEntries.length} time entries, ${approvedHours.toFixed(2)} approved hours in loaded history, ${ownAssignments.filter((item: any) => ['pending', 'overdue'].includes(item.status)).length} forms pending or overdue.`,
+        detailSection('MY ASSIGNED JOBS', assignedJobs, (job: any) => `${describe(job.title)} [${describe(job.job_number)}] | status ${describe(job.status)} | client ${describe(job.client_name)} | site ${describe(job.site_address)} | dates ${describe(job.start_date)} to ${describe(job.end_date)}`),
+        detailSection('MY SCHEDULED SHIFTS', ownShifts, (shift: any) => `${describe(shift.title)} | job ${describe(shift.job_title)} | ${describe(shift.start_time)} to ${describe(shift.end_time)} | status ${describe(shift.status)} | site ${describe(shift.site_address)}`),
+        detailSection('MY TIME ENTRIES', ownEntries, (entry: any) => `job ${describe(entry.job_title)} | in ${describe(entry.clock_in)} | out ${describe(entry.clock_out)} | hours ${describe(entry.total_hours)} | break ${describe(entry.break_minutes)} min | status ${describe(entry.status)}`),
+        detailSection('MY LEAVE REQUESTS', ownLeave, (item: any) => `${describe(item.leave_type || item.type)} | ${describe(item.start_date)} to ${describe(item.end_date)} | status ${describe(item.status)}`),
+        detailSection('MY FORM ASSIGNMENTS', ownAssignments, (item: any) => `${describe(item.form_title || item.form_type)} | job ${describe(item.job_title)} | due ${describe(item.due_date)} | status ${describe(item.status)}`),
+        detailSection('MY RECENT GPS', ownLocations, (point: any) => `${describe(point.latitude)}, ${describe(point.longitude)} | accuracy ${describe(point.accuracy)}m | captured ${describe(point.captured_at)}`),
+        detailSection('MY RECENT PRESENCE CHECKS', ownPresence, (check: any) => `${describe(check.check_type)} | captured ${describe(check.captured_at)} | device ${describe(check.device_label)} | note ${describe(check.note)}`),
+      ].join('\n\n');
     }
 
     const usable = listItems(sources).filter((source: any) => source.status !== 'failed' && source.content);
