@@ -157,6 +157,22 @@ test('clock-in requires a job for workers, owners and manager-assisted shifts',a
  }
 });
 
+test('free timekeeping does not require GPS unless the platform owner enables the module',async()=>{
+ const make=()=>fixture('worker',{Job:[{id:'job',organization_id:'a',title:'Basic shift'}]});
+ const free=make();free.data.Organization[0].plan='free';
+ assert.equal((await free.invoke('timeEntryCommand',{action:'clock_in',job_id:'job'})).status,200);
+ const enabled=make();enabled.data.Organization[0].plan='free';enabled.data.Organization[0].settings={module_overrides:{gps:true}};
+ const blocked=await enabled.invoke('timeEntryCommand',{action:'clock_in',job_id:'job'});
+ assert.equal(blocked.status,409);assert.match(blocked.body.error,/GPS location is required/);
+});
+
+test('company billing is view-only and platform controls stay out of subscriber pages',()=>{
+ const billing=fs.readFileSync('src/pages/Billing.jsx','utf8');
+ assert.doesNotMatch(billing,/createCheckoutSession|createPortalSession|ModuleSettingsCard/);
+ const details=fs.readFileSync('src/components/owner/WorkspaceDetailDialog.jsx','utf8');
+ assert.match(details,/WorkspaceDetailsForm/);assert.match(details,/WorkspaceModuleAccess/);
+});
+
 test('GPS enforcement rejects manual, missing and manager-assisted clock-ins',async()=>{
  const setup=(actor='worker')=>{
   const f=fixture(actor,{Job:[{id:'job',organization_id:'a',title:'Install cabling'}]});
