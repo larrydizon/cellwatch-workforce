@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { requirePlatformOwner } from '../../shared/platformOwner.ts';
 import { PLAN_SEATS } from '../../shared/plans.ts';
+import { MODULE_KEYS, isModuleEnabled } from '../../shared/modules.ts';
 import { seedStarterForms } from '../../shared/starterForms.ts';
 
 // Owner-only console data. Every request is gated by requirePlatformOwner, so an
@@ -117,6 +118,15 @@ function buildQuery(filter: string, search: string) {
   return query;
 }
 
+function moduleAccessView(organization: any) {
+  return Object.fromEntries(MODULE_KEYS.map((key) => {
+    if (key === 'timekeeping') return [key, { mode: 'enabled', effective: true }];
+    const value = organization?.settings?.module_overrides?.[key];
+    const mode = value === true ? 'enabled' : value === false ? 'disabled' : 'default';
+    return [key, { mode, effective: isModuleEnabled(organization, key) }];
+  }));
+}
+
 function tenantView(organization: any, seatsUsed: number) {
   const trialEnds = toTime(organization.trial_ends_at);
   const seatLimit = organization.seat_limit ?? null;
@@ -138,6 +148,7 @@ function tenantView(organization: any, seatsUsed: number) {
     is_archived: !!organization.is_archived,
     archived_at: organization.archived_at || null,
     archived_by: organization.archived_by || '',
+    module_access: moduleAccessView(organization),
   };
 }
 
@@ -210,6 +221,28 @@ export default async function (req: Request): Promise<Response> {
       if (status === 'trial') changes.trial_ends_at = new Date(Date.now() + TRIAL_RESET_DAYS * DAY_MS).toISOString();
       const updated = await svc.entities.Organization.update(organizationId, changes);
       return Response.json({ organization: updated });
+    }
+
+    if (action === 'set_module_access') {
+      const organizationId = String(body.organization_id || '');
+      const key = String(body.module_key || '');
+      const mode = String(body.mode || 'default');
+      if (!organizationId) return Response.json({ error: 'organization_id is required' }, { status: 400 });
+      if (!MODULE_KEYS.includes(key) || key === 'timekeeping') {
+        return Response.json({ error: 'Unknown or protected module' }, { status: 400 });
+      }
+      if (!['default', 'enabled', 'disabled'].includes(mode)) {
+        return Response.json({ error: 'Unknown module access mode' }, { status: 400 });
+      }
+      const organization: any = await svc.entities.Organization.get(organizationId).catch(() => null);
+      if (!organization) return Response.json({ error: 'Workspace not found' }, { status: 404 });
+      const settings = { ...(organization.settings || {}) };
+      const overrides = { ...(settings.module_overrides || {}) };
+      if (mode === 'default') delete overrides[key];
+      else overrides[key] = mode === 'enabled';
+      settings.module_overrides = overrides;
+      const updated = await svc.entities.Organization.update(organizationId, { settings });
+      return Response.json({ organization: updated, module_access: moduleAccessView(updated) });
     }
 
     if (action === 'create_workspace') {
