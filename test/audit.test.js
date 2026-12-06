@@ -173,6 +173,32 @@ test('company billing is view-only and platform controls stay out of subscriber 
  assert.match(details,/WorkspaceDetailsForm/);assert.match(details,/WorkspaceModuleAccess/);
 });
 
+test('assistant receives real role-scoped jobs, schedules, time, forms and locations',async()=>{
+ const worker=fixture('worker',{
+  Job:[{id:'job',organization_id:'a',title:'Fibre install',job_number:'J-7',assigned_workers:['worker@a.test'],status:'in_progress'}],
+  Shift:[{id:'shift',organization_id:'a',assigned_to:'worker@a.test',title:'Morning work',job_title:'Fibre install',start_time:'2026-12-07T19:00:00Z',end_time:'2026-12-08T03:00:00Z',status:'scheduled'}],
+  TimeEntry:[{id:'time',organization_id:'a',employee_email:'worker@a.test',job_title:'Fibre install',clock_in:'2026-12-07T19:00:00Z',status:'active'}],
+  FormAssignment:[{id:'form',organization_id:'a',employee_email:'worker@a.test',form_title:'Pre-start',job_title:'Fibre install',status:'pending'}],
+  LocationPoint:[{id:'loc',organization_id:'a',employee_email:'worker@a.test',latitude:-36.85,longitude:174.76,captured_at:'2026-12-07T19:05:00Z'}],
+  PresenceCheck:[{id:'presence',organization_id:'a',employee_email:'worker@a.test',check_type:'location',captured_at:'2026-12-07T19:06:00Z'}],
+ });
+ let workerPrompt='';worker.svc.integrations.Core.InvokeLLM=async({prompt})=>{workerPrompt=prompt;return 'Worker answer'};
+ const workerResult=await worker.invoke('companyAssistant',{action:'ask',question:'What is happening with my work?'});
+ assert.equal(workerResult.status,200);assert.equal(workerResult.body.answer,'Worker answer');
+ for(const expected of ['MY ASSIGNED JOBS','Fibre install','MY SCHEDULED SHIFTS','MY TIME ENTRIES','MY FORM ASSIGNMENTS','-36.85, 174.76'])assert.match(workerPrompt,new RegExp(expected));
+
+ const admin=fixture('boss',{
+  Job:[{id:'job',organization_id:'a',title:'Fibre install',assigned_workers:['worker@a.test'],status:'in_progress'}],
+  Shift:[{id:'shift',organization_id:'a',assigned_to:'worker@a.test',assigned_name:'Worker',title:'Morning work',start_time:'2026-12-07T19:00:00Z',end_time:'2026-12-08T03:00:00Z',status:'scheduled'}],
+  TimeEntry:[{id:'time',organization_id:'a',employee_email:'worker@a.test',employee_name:'Worker',job_title:'Fibre install',clock_in:'2026-12-07T19:00:00Z',status:'active'}],
+  FormAssignment:[{id:'form',organization_id:'a',employee_email:'worker@a.test',employee_name:'Worker',form_title:'Pre-start',status:'pending'}],
+ });
+ let adminPrompt='';admin.svc.integrations.Core.InvokeLLM=async({prompt})=>{adminPrompt=prompt;return 'Admin answer'};
+ const adminResult=await admin.invoke('companyAssistant',{action:'ask',question:'What is happening in the company?'});
+ assert.equal(adminResult.status,200);assert.equal(adminResult.body.answer,'Admin answer');
+ for(const expected of ['company-wide records','1 clocked in','TIME ENTRIES','Worker','Fibre install','FORM ASSIGNMENTS'])assert.match(adminPrompt,new RegExp(expected));
+});
+
 test('GPS enforcement rejects manual, missing and manager-assisted clock-ins',async()=>{
  const setup=(actor='worker')=>{
   const f=fixture(actor,{Job:[{id:'job',organization_id:'a',title:'Install cabling'}]});
