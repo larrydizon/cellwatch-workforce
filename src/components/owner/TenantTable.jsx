@@ -74,7 +74,11 @@ export default function TenantTable({ tenants, loading, filter, onFilterChange, 
       {loading && <p className="px-4 py-10 text-center text-sm text-muted-foreground">Loading workspaces…</p>}
 
       <ManageTenantDialog tenant={selected} onOpenChange={(open) => !open && setSelected(null)} onDone={onChanged} />
-      <WorkspaceDetailDialog tenant={viewing} onOpenChange={(open) => !open && setViewing(null)} />
+      <WorkspaceDetailDialog
+        tenant={viewing}
+        onOpenChange={(open) => !open && setViewing(null)}
+        onChanged={onChanged}
+      />
     </div>
   );
 }
