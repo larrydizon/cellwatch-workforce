@@ -21,7 +21,7 @@ const EMPLOYEE_SUGGESTIONS = [
   'How many approved hours do I have?',
   'Which forms do I still need to complete?',
 ];
-const rows = (value) => Array.isArray(value) ? value : value?.items || [];
+const rows = (value) => Array.isArray(value) ? value : value?.conversations || value?.items || [];
 
 export default function AssistantChat({ isAdmin = false }) {
   const [conversation, setConversation] = useState(null);
