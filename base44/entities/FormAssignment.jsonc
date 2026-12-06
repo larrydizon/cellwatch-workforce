@@ -21,6 +21,14 @@
     "employee_name": {
       "type": "string"
     },
+    "job_id": {
+      "type": "string",
+      "description": "Optional job this assignment applies to. Empty means the assignment applies to any selected job."
+    },
+    "job_title": {
+      "type": "string",
+      "description": "Display title of the job-specific assignment"
+    },
     "due_date": {
       "type": "string",
       "format": "date",
