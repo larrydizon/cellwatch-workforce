@@ -29,7 +29,7 @@ export default function PreStartFormModal({
 
   const currentForm = formQueue[formIndex];
   const questions = currentForm?.questions || [];
-  const visibleQuestions = reuse
+  const visibleQuestions = reuse && currentForm?.form_type === 'prestart'
     ? questions.filter(question => question.fresh || question.type === 'signature')
     : questions;
 
@@ -124,7 +124,7 @@ export default function PreStartFormModal({
           </div>
         )}
 
-        {reuse && (
+        {reuse && currentForm?.form_type === 'prestart' && (
           <p className="rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
             Yesterday’s details are loaded. Complete today’s confirmations and clock-in signature below.
           </p>
