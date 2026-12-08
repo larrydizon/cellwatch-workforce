@@ -41,10 +41,15 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const compatible = (source: any) => {
-      if (source.question_snapshot) return JSON.stringify(source.question_snapshot) === JSON.stringify(form.questions || []);
-      const stored = source.answers || [];
-      return stored.length === (form.questions || []).length && (form.questions || []).every((q: any) =>
-        stored.some((a: any) => a.question_id === q.id && a.question_label === q.label));
+      const reusable = (form.questions || []).filter((question: any) =>
+        !question.fresh && !['signature', 'date'].includes(question.type));
+      const stored = source.question_snapshot || (source.answers || []).map((answer: any) => ({
+        id: answer.question_id,
+        label: answer.question_label,
+      }));
+      return reusable.every((question: any) => stored.some((item: any) =>
+        String(item.id || item.question_id) === String(question.id) &&
+        String(item.label || item.question_label) === String(question.label)));
     };
     if (body.action === 'saved_answers') {
       const previous = await readAll(svc.entities.FormSubmission, {
@@ -93,9 +98,13 @@ export default async function (req: Request): Promise<Response> {
       if (!assignment || assignment.organization_id !== user.organization_id) {
         return fail('Assignment not found', 404);
       }
-      if (assignment.employee_email?.toLowerCase() !== user.email.toLowerCase() ||
-          assignment.form_template_id !== form.id) {
-        return fail('Assignment does not belong to this employee and form', 403);
+      const jobScope = assignment.assignment_scope === 'job' || !String(assignment.employee_email || '').trim();
+      const assignedToJob = (job?.assigned_workers || []).some((email: any) =>
+        String(email).trim().toLowerCase() === user.email.toLowerCase());
+      if (assignment.form_template_id !== form.id ||
+          (jobScope && (!job || assignment.job_id !== job.id || !assignedToJob)) ||
+          (!jobScope && assignment.employee_email?.toLowerCase() !== user.email.toLowerCase())) {
+        return fail('Assignment does not belong to this employee, job and form', 403);
       }
       if (assignment.job_id && assignment.job_id !== job?.id) {
         return fail('This form is assigned to different work', 403);
