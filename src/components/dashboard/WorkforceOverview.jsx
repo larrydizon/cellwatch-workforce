@@ -7,6 +7,7 @@ import TodayJobsList from '@/components/dashboard/TodayJobsList';
 import AdminCalendar from '@/components/dashboard/AdminCalendar';
 import LiveFieldMap from '@/components/dashboard/LiveFieldMap';
 import ForceClockOut from '@/components/dashboard/ForceClockOut';
+import { uniqueActiveEntries } from '@/lib/activeEntries';
 
 // The workforce side of the admin home: who is on site, what is scheduled today,
 // the live map and the manual clock-out controls.
@@ -17,7 +18,7 @@ export default function WorkforceOverview({
   allShifts = [],
   allLeaveRequests = [],
 }) {
-  const activeWorkers = allTimeEntries.filter((t) => t.status === 'active');
+  const activeWorkers = uniqueActiveEntries(allTimeEntries);
   const todayJobs = allJobs.filter((j) => j.start_date === moment().format('YYYY-MM-DD'));
   const completedToday = allJobs.filter((j) => j.status === 'completed' && j.end_date === moment().format('YYYY-MM-DD'));
   const overtimeEntries = allTimeEntries.filter((t) => t.is_overtime);
@@ -42,7 +43,7 @@ export default function WorkforceOverview({
             </span>
           </div>
           <div className="p-4">
-            <ActiveWorkersList timeEntries={allTimeEntries} />
+            <ActiveWorkersList timeEntries={activeWorkers} />
           </div>
         </div>
 
@@ -68,7 +69,7 @@ export default function WorkforceOverview({
           </span>
         </div>
         <div className="p-4">
-          <LiveFieldMap timeEntries={allTimeEntries} />
+          <LiveFieldMap timeEntries={activeWorkers} />
         </div>
       </div>
 
@@ -80,7 +81,7 @@ export default function WorkforceOverview({
           </span>
         </div>
         <div className="p-4">
-          <ForceClockOut timeEntries={allTimeEntries} />
+          <ForceClockOut timeEntries={activeWorkers} />
         </div>
       </div>
 
