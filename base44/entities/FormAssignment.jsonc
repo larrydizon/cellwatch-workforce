@@ -21,6 +21,15 @@
     "employee_name": {
       "type": "string"
     },
+    "assignment_scope": {
+      "type": "string",
+      "enum": [
+        "employee",
+        "job"
+      ],
+      "default": "employee",
+      "description": "Employee assignments apply to one person; job assignments require the pre-start daily for every assigned worker"
+    },
     "job_id": {
       "type": "string",
       "description": "Optional job this assignment applies to. Empty means the assignment applies to any selected job."
@@ -65,7 +74,6 @@
   },
   "required": [
     "form_template_id",
-    "employee_email",
     "status"
   ],
   "rls": {
