@@ -16,7 +16,6 @@ import DailyReportModal from '@/components/reports/DailyReportModal';
 import { runTimeEntryCommand } from '@/lib/timeEntries';
 import useOrganization from '@/hooks/useOrganization';
 import { useLocationConsent } from '@/lib/LocationConsentContext';
-import useLocationTrail from '@/hooks/useLocationTrail';
 import usePresenceChecks from '@/hooks/usePresenceChecks';
 import ShiftTrackingStatus from '@/components/timeclock/ShiftTrackingStatus';
 import { clockInSite, distanceMetres } from '@/lib/geo';
@@ -156,12 +155,6 @@ export default function TimeClock() {
   // ── Shift tracking ──
   // The recording interval is read from the workspace record, so the number the
   // admin picks in Settings is the number that actually runs.
-  const { lastPointAt } = useLocationTrail({
-    enabled: trackLocation && !!activeEntry,
-    entryId: activeEntry?.id,
-    intervalMs: Number(orgState.settings.tracking_interval_ms) || 0,
-  });
-
   const presenceEnabled = !!myDirectoryRecord?.office_remote
     && !!myDirectoryRecord?.presence_consent
     && !!orgState.settings.presence_checks_enabled;
@@ -176,7 +169,7 @@ export default function TimeClock() {
   });
 
   const { data: trailPointCount = 0 } = useQuery({
-    queryKey: ['trail-count', activeEntry?.id, lastPointAt],
+    queryKey: ['trail-count', activeEntry?.id],
     queryFn: () => base44.entities.LocationPoint.count({ time_entry_id: activeEntry.id }),
     enabled: !!activeEntry?.id,
   });
