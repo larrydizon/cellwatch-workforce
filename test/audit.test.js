@@ -467,6 +467,35 @@ test('job assignment UI exposes the daily entire-crew rule',()=>{
  assert.match(source,/Require daily for the entire job crew/);assert.match(source,/assignment_scope: 'job'/);
 });
 
+test('admin dashboard uses the actionable workforce calendar instead of the empty shared calendar',()=>{
+ const overview=fs.readFileSync('src/components/dashboard/WorkforceOverview.jsx','utf8');
+ const dashboard=fs.readFileSync('src/pages/Dashboard.jsx','utf8');
+ assert.doesNotMatch(overview,/AdminCalendar/);
+ assert.match(overview,/Company Schedule & Clock-ins/);
+ assert.match(overview,/calendarMembers/);
+ assert.match(dashboard,/listDirectoryMembers/);
+ assert.match(dashboard,/Job\.list\('-created_date', 200\)/);
+});
+
+test("today's work includes active job clock-ins and clearly identifies unassigned clock-ins",()=>{
+ const overview=fs.readFileSync('src/components/dashboard/WorkforceOverview.jsx','utf8');
+ const list=fs.readFileSync('src/components/dashboard/TodayJobsList.jsx','utf8');
+ assert.match(overview,/activeWorkers\.forEach/);
+ assert.match(overview,/unassignedActive/);
+ assert.match(list,/No job assigned/);
+ assert.match(list,/Needs assignment/);
+});
+
+test('admins can show, hide and create dashboard widgets',()=>{
+ const manager=fs.readFileSync('src/components/dashboard/DashboardWidgetManager.jsx','utf8');
+ const overview=fs.readFileSync('src/components/dashboard/WorkforceOverview.jsx','utf8');
+ assert.match(manager,/Customize dashboard/);
+ assert.match(manager,/dashboard_widgets/);
+ assert.match(manager,/Create a custom widget/);
+ assert.match(overview,/widgetIsVisible/);
+ assert.match(overview,/widgetSettings\.custom/);
+});
+
 test('no assigned pre-start means no form gate before clock-in', async()=>{
  const f=prestartFixture();f.data.Organization[0].settings={capture_gps:false};f.data.FormAssignment=[];
  const result=await f.invoke('timeEntryCommand',{action:'clock_in',job_id:'job'});
