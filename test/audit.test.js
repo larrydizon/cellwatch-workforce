@@ -98,6 +98,33 @@ test('overdue required assignments beyond the first page block clock-in',async()
  assert.equal(r.status,409);assert.ok(!f.calls.some(c=>c.name==='TimeEntry'&&c.action==='create'));
 });
 
+test('clock-out followed by another clock-in leaves exactly one active shift',async()=>{
+ const f=fixture('worker',{Job:[{id:'job',organization_id:'a',title:'Service call'}]});
+ f.data.Organization[0].settings={capture_gps:false};
+ const first=await f.invoke('timeEntryCommand',{action:'clock_in',job_id:'job'});
+ assert.equal(first.status,200);
+ assert.equal((await f.invoke('timeEntryCommand',{action:'clock_out',entry_id:first.body.entry.id})).status,200);
+ const second=await f.invoke('timeEntryCommand',{action:'clock_in',job_id:'job'});
+ assert.equal(second.status,200);
+ assert.equal(f.data.TimeEntry.filter(entry=>entry.status==='active').length,1);
+ assert.equal(f.data.TimeEntry.filter(entry=>entry.status==='pending_approval').length,1);
+});
+
+test('live dashboard deduplicates an employee and refreshes after time-clock changes',()=>{
+ const f=fixture();const {uniqueActiveEntries}=f.load('src/lib/activeEntries.js');
+ const rows=uniqueActiveEntries([
+  {id:'old',employee_email:'worker@a.test',status:'active',clock_in:'2026-12-08T01:00:00Z'},
+  {id:'new',employee_email:'WORKER@a.test',status:'active',clock_in:'2026-12-08T02:00:00Z'},
+  {id:'other',employee_email:'other@a.test',status:'active',clock_in:'2026-12-08T03:00:00Z'},
+  {id:'closed',employee_email:'closed@a.test',status:'pending_approval',clock_in:'2026-12-08T04:00:00Z'},
+ ]);
+ assert.deepEqual(rows.map(row=>row.id),['other','new']);
+ const clock=fs.readFileSync('src/pages/TimeClock.jsx','utf8');
+ const dashboard=fs.readFileSync('src/pages/Dashboard.jsx','utf8');
+ assert.match(clock,/dashboard-time-entries/);assert.match(clock,/workforce-calendar/);
+ assert.match(dashboard,/refetchInterval: showAdminView \? 15000/);
+});
+
 for(const [actor,action] of [['worker','clock_out'],['boss','admin_clock_out']])test(action+' closes a running break and excludes it from payable hours',async()=>{
  const now=Date.now();const f=fixture(actor,{TimeEntry:[{id:'shift',organization_id:'a',employee_email:'worker@a.test',status:'active',clock_in:new Date(now-9*3600000).toISOString(),break_minutes:30,break_start:new Date(now-3600000).toISOString()}]});
  assert.equal((await f.invoke('timeEntryCommand',{action,entry_id:'shift'})).status,200);
