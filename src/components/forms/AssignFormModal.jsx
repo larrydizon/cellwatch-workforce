@@ -43,53 +43,67 @@ export default function AssignFormModal({ open, onOpenChange, user }) {
 
   const assignMutation = useMutation({
     mutationFn: async () => {
-      const form = forms.find(f => f.id === formId);
+      const form = forms.find(item => item.id === formId);
       const job = form?.form_type === 'prestart' && jobId !== 'any'
         ? jobs.find(item => item.id === jobId)
         : null;
-      const assignments = selectedEmails.map(email => {
-        const u = orgUsers.find(x => x.email === email);
-        return {
-          organization_id: user.organization_id,
-          form_template_id: form.id,
-          form_title: form.title,
-          form_type: form.form_type,
-          employee_email: email,
-          employee_name: u?.full_name || email,
-          job_id: job?.id || undefined,
-          job_title: job?.title || undefined,
-          due_date: dueDate || undefined,
-          status: 'pending',
-          assigned_by: user.email,
-          assigned_at: new Date().toISOString(),
-          notes: notes || undefined,
-        };
-      });
-      await base44.entities.FormAssignment.bulkCreate(assignments);
-      await base44.entities.Notification.bulkCreate(selectedEmails.map(email => ({
+      const base = {
         organization_id: user.organization_id,
-        recipient_email: email,
-        title: 'New form assigned',
-        message: `"${form.title}" has been assigned to you${job ? ` for ${job.title}` : ''}${dueDate ? ` due ${dueDate}` : ''}.`,
-        type: 'task_assigned',
-        link: '/my-forms',
-      })));
+        form_template_id: form.id,
+        form_title: form.title,
+        form_type: form.form_type,
+        job_id: job?.id || undefined,
+        job_title: job?.title || undefined,
+        due_date: dueDate || undefined,
+        status: 'pending',
+        assigned_by: user.email,
+        assigned_at: new Date().toISOString(),
+        notes: notes || undefined,
+      };
+      const assignments = assignToJob
+        ? [{ ...base, assignment_scope: 'job', employee_name: 'Entire job crew' }]
+        : selectedEmails.map(email => {
+            const employee = orgUsers.find(item => item.email === email);
+            return { ...base, assignment_scope: 'employee', employee_email: email, employee_name: employee?.full_name || email };
+          });
+      const targetEmails = assignToJob
+        ? orgUsers.filter(employee => (job?.assigned_workers || []).some(
+            email => email.toLowerCase() === employee.email.toLowerCase())).map(employee => employee.email)
+        : selectedEmails;
+      await base44.entities.FormAssignment.bulkCreate(assignments);
+      if (targetEmails.length) {
+        await base44.entities.Notification.bulkCreate(targetEmails.map(email => ({
+          organization_id: user.organization_id,
+          recipient_email: email,
+          title: 'New form assigned',
+          message: `"${form.title}" is required${job ? ` for ${job.title}` : ''}${assignToJob ? ' before each daily clock-in' : ''}${dueDate ? ` due ${dueDate}` : ''}.`,
+          type: 'task_assigned',
+          link: '/time-clock',
+        })));
+      }
+      return { count: targetEmails.length, jobScope: assignToJob };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['form-assignments'] });
       queryClient.invalidateQueries({ queryKey: ['my-assignments'] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      toast.success(`Form assigned to ${selectedEmails.length} employee(s)`);
+      toast.success(result.jobScope
+        ? `Daily pre-start assigned to ${result.count} job crew member(s)`
+        : `Form assigned to ${result.count} employee(s)`);
       onOpenChange(false);
     },
   });
 
   const handleAssign = () => {
     if (!formId) { toast.error('Select a form'); return; }
-    if (selectedEmails.length === 0) { toast.error('Select at least one employee'); return; }
     const form = forms.find(item => item.id === formId);
     const job = jobs.find(item => item.id === jobId);
-    if (form?.form_type === 'prestart' && job && selectedEmails.some(email =>
+    if (assignToJob && (!job || form?.form_type !== 'prestart')) {
+      toast.error('Select a specific job for the daily crew pre-start');
+      return;
+    }
+    if (!assignToJob && selectedEmails.length === 0) { toast.error('Select at least one employee'); return; }
+    if (form?.form_type === 'prestart' && job && !assignToJob && selectedEmails.some(email =>
       !(job.assigned_workers || []).some(worker => worker.toLowerCase() === email.toLowerCase()))) {
       toast.error('Pre-start forms can only be assigned to employees assigned to that job');
       return;
