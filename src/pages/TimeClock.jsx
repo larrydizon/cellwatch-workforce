@@ -199,7 +199,11 @@ export default function TimeClock() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['active-time-entry'] });
+      queryClient.invalidateQueries({ queryKey: ['my-active-entry'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-time-entries'] });
       queryClient.invalidateQueries({ queryKey: ['today-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['my-timesheets'] });
+      queryClient.invalidateQueries({ queryKey: ['workforce-calendar'] });
       queryClient.invalidateQueries({ queryKey: ['prestart-status'] });
       toast.success('Clocked in successfully');
       // Safety checks the admin wants during the shift open straight away. The
@@ -218,7 +222,11 @@ export default function TimeClock() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['active-time-entry'] });
+      queryClient.invalidateQueries({ queryKey: ['my-active-entry'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-time-entries'] });
       queryClient.invalidateQueries({ queryKey: ['today-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['my-timesheets'] });
+      queryClient.invalidateQueries({ queryKey: ['workforce-calendar'] });
       toast.success('Clocked out successfully');
     },
   });
