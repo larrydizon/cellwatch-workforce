@@ -74,7 +74,8 @@ export default async function (req: Request): Promise<Response> {
     );
     const questions = Array.isArray(form.questions) ? form.questions : [];
     for (const question of questions) {
-      if (question?.required && answerIsEmpty(suppliedById.get(String(question.id)))) {
+      const value = suppliedById.get(String(question.id));
+      if (question?.required && (answerIsEmpty(value) || (question.type === 'signature' && !String(value).trim()))) {
         return fail(`Required question is unanswered: ${question.label || question.id}`);
       }
     }
