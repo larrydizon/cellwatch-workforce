@@ -17,6 +17,8 @@ import AuditFeed from '@/components/audit/AuditFeed';
 import InviteEmployeeModal from '@/components/employees/InviteEmployeeModal';
 import WorkforceCalendar from '@/components/calendar/WorkforceCalendar';
 import useOrganization from '@/hooks/useOrganization';
+import { listDirectoryMembers } from '@/lib/employeeDirectory';
+import DashboardWidgetManager from '@/components/dashboard/DashboardWidgetManager';
 
 export default function Dashboard() {
   const { user } = /** @type {{ user: any }} */ (useOutletContext());
@@ -38,7 +40,7 @@ export default function Dashboard() {
 
   const { data: allJobs = [] } = useQuery({
     queryKey: ['dashboard-jobs'],
-    queryFn: () => base44.entities.Job.list('-created_date', 50),
+    queryFn: () => base44.entities.Job.list('-created_date', 200),
     enabled: showAdminView,
   });
 
@@ -48,15 +50,9 @@ export default function Dashboard() {
     enabled: showAdminView,
   });
 
-  const { data: allShifts = [] } = useQuery({
-    queryKey: ['dashboard-all-shifts'],
-    queryFn: () => base44.entities.Shift.list('-start_time', 200),
-    enabled: showAdminView,
-  });
-
-  const { data: allLeaveRequests = [] } = useQuery({
-    queryKey: ['dashboard-all-leaves'],
-    queryFn: () => base44.entities.LeaveRequest.list('-created_date', 200),
+  const { data: calendarMembers = [] } = useQuery({
+    queryKey: ['calendar-members'],
+    queryFn: listDirectoryMembers,
     enabled: showAdminView,
   });
 
@@ -123,7 +119,13 @@ export default function Dashboard() {
               {moment().format('dddd, D MMMM YYYY')} — Operational command
             </p>
           </div>
-          <ViewToggle />
+          <div className="flex flex-wrap items-center gap-2">
+            <DashboardWidgetManager
+              organizationId={user?.organization_id}
+              settings={orgState.settings}
+            />
+            <ViewToggle />
+          </div>
         </div>
 
         <ShiftStatusCard entry={clockedIn} />
@@ -150,11 +152,12 @@ export default function Dashboard() {
         </div>
 
         <WorkforceOverview
+          user={user}
           allTimeEntries={allTimeEntries}
           allJobs={allJobs}
           pendingTimesheets={pendingTimesheets}
-          allShifts={allShifts}
-          allLeaveRequests={allLeaveRequests}
+          calendarMembers={calendarMembers}
+          widgetSettings={orgState.settings?.dashboard_widgets}
         />
 
         <InviteEmployeeModal open={inviteOpen} onOpenChange={setInviteOpen} organizationId={user?.organization_id} />
