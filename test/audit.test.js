@@ -417,6 +417,29 @@ function readyAnswers(f, overrides={}) {
  const form=f.load('base44/shared/nzSafety.ts').nzSafetyForm(f.data.FormTemplate[0]);
  return form.questions.map(q=>({question_id:q.id,question_label:q.label,answer:overrides[q.id] ?? (q.id==='nz_ready'?'Yes - ready to start safely':q.id==='nz_fitness'?'Yes, safe for the planned tasks':q.type==='signature'?'Worker signed today':'Reviewed for this job today')}));
 }
+test('a job-level pre-start applies daily to every employee assigned to that job', async()=>{
+ const f=prestartFixture();f.data.Organization[0].settings={capture_gps:false};
+ f.data.FormAssignment=[{id:'job-rule',organization_id:'a',form_template_id:'pre',form_type:'prestart',assignment_scope:'job',job_id:'job',status:'completed'}];
+ const blocked=await f.invoke('timeEntryCommand',{action:'clock_in',job_id:'job'});
+ assert.equal(blocked.status,409);assert.match(blocked.body.error,/required form/);
+ const form=f.load('base44/shared/nzSafety.ts').nzSafetyForm(f.data.FormTemplate[0]);
+ f.data.FormSubmission=[{id:'today',organization_id:'a',employee_email:'worker@a.test',form_template_id:'pre',job_id:'job',submitted_at:new Date().toISOString(),answers:readyAnswers(f),question_snapshot:form.questions,safe_to_start:true}];
+ assert.equal((await f.invoke('timeEntryCommand',{action:'clock_in',job_id:'job'})).status,200);
+});
+
+test('yesterday reuse remains compatible when only the fresh signature wording changed',async()=>{
+ const f=prestartFixture();const form=f.load('base44/shared/nzSafety.ts').nzSafetyForm(f.data.FormTemplate[0]);
+ const oldQuestions=form.questions.map(question=>question.id==='nz_acknowledgement'?{...question,label:'Yesterday signature wording'}:question);
+ f.data.FormSubmission=[{id:'yesterday-label',organization_id:'a',employee_email:'worker@a.test',form_template_id:'pre',job_id:'job',submitted_at:new Date(Date.now()-86400000).toISOString(),answers:readyAnswers(f),question_snapshot:oldQuestions,safe_to_start:true}];
+ const saved=await f.invoke('submitForm',{action:'saved_answers',form_template_id:'pre',job_id:'job'});
+ assert.equal(saved.status,200);assert.equal(saved.body.saved.id,'yesterday-label');
+});
+
+test('job assignment UI exposes the daily entire-crew rule',()=>{
+ const source=fs.readFileSync('src/components/forms/AssignFormModal.jsx','utf8');
+ assert.match(source,/Require daily for the entire job crew/);assert.match(source,/assignment_scope: 'job'/);
+});
+
 test('no assigned pre-start means no form gate before clock-in', async()=>{
  const f=prestartFixture();f.data.Organization[0].settings={capture_gps:false};f.data.FormAssignment=[];
  const result=await f.invoke('timeEntryCommand',{action:'clock_in',job_id:'job'});
