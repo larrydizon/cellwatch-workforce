@@ -82,11 +82,14 @@ export default function LocationHistory() {
         employee_email: targetEmail,
         captured_at: { $gte: start, $lt: end },
       },
-      { sort: 'captured_at', limit: 300, cursor: pageParam }
+      { sort: '-captured_at', limit: 300, cursor: pageParam }
     ),
     initialPageParam: undefined,
     getNextPageParam: (last) => last?.next_cursor ?? undefined,
     enabled: !!user?.organization_id && !!targetEmail,
+    refetchInterval: moment(date).isSame(moment(), 'day')
+      ? Math.max(5000, Number(orgState.settings.tracking_interval_ms) || 30000)
+      : false,
   });
 
   const checksQuery = useInfiniteQuery({
@@ -105,7 +108,9 @@ export default function LocationHistory() {
   });
 
   const points = useMemo(
-    () => (pointsQuery.data?.pages || []).flatMap((page) => page.items || []),
+    () => (pointsQuery.data?.pages || [])
+      .flatMap((page) => page.items || [])
+      .sort((left, right) => new Date(left.captured_at).getTime() - new Date(right.captured_at).getTime()),
     [pointsQuery.data]
   );
   const checks = useMemo(
@@ -192,7 +197,7 @@ export default function LocationHistory() {
             <MapPin className="h-4 w-4 text-primary" /> Trail
           </h2>
           <span className="text-xs text-muted-foreground">
-            {points.length} point{points.length === 1 ? '' : 's'}
+            {points.length}{pointsQuery.hasNextPage ? '+' : ''} point{points.length === 1 ? '' : 's'}
           </span>
         </div>
 
