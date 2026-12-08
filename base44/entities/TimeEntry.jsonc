@@ -115,6 +115,19 @@
     "prestart_pending": {
       "type": "boolean",
       "default": false
+    },
+    "prestart_submission_id": {
+      "type": "string",
+      "description": "Daily pre-start submission linked to this clock-in"
+    },
+    "clock_in_signature": {
+      "type": "string",
+      "description": "Fresh employee signature captured with the daily pre-start for this clock-in"
+    },
+    "clock_in_signed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the employee signed the daily pre-start linked to this clock-in"
     }
   },
   "required": [
