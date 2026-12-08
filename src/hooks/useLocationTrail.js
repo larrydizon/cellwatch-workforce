@@ -1,49 +1,61 @@
 import { useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 
-// Captures a position on the workspace's configured interval and stores it
-// against the open shift. Nothing runs without consent, an active entry, GPS
-// capture switched on and a non-zero interval — and it stops the moment the
-// entry closes, because the hook is disabled.
 export default function useLocationTrail({ enabled, entryId, intervalMs }) {
   const [lastPointAt, setLastPointAt] = useState(null);
   const busyRef = useRef(false);
+  const lastCaptureRef = useRef(0);
 
   useEffect(() => {
-    if (!enabled || !entryId || !intervalMs || !navigator.geolocation) return;
+    const frequency = Math.max(5000, Number(intervalMs) || 0);
+    if (!enabled || !entryId || !intervalMs || !navigator.geolocation) return undefined;
     let cancelled = false;
 
-    const capture = () => {
+    const capture = (force = false) => {
       if (busyRef.current) return;
+      if (!force && Date.now() - lastCaptureRef.current < frequency * 0.8) return;
       busyRef.current = true;
       navigator.geolocation.getCurrentPosition(
-        async (pos) => {
+        async (position) => {
           try {
             await base44.functions.invoke('locationCommand', {
               action: 'record',
               entry_id: entryId,
-              latitude: pos.coords.latitude,
-              longitude: pos.coords.longitude,
-              accuracy: pos.coords.accuracy,
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude,
+              accuracy: position.coords.accuracy,
             });
+            lastCaptureRef.current = Date.now();
             if (!cancelled) setLastPointAt(new Date().toISOString());
           } catch {
-            // The server refuses when consent, capture or the shift state says no.
+            // The server remains the authority for consent and active-shift checks.
+          } finally {
+            busyRef.current = false;
           }
-          busyRef.current = false;
         },
-        () => {
-          busyRef.current = false;
-        },
+        () => { busyRef.current = false; },
         { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
       );
     };
 
-    capture();
-    const timer = setInterval(capture, Math.max(10000, intervalMs));
+    const captureWhenVisible = () => {
+      if (document.visibilityState === 'visible') capture(true);
+    };
+
+    capture(true);
+    const timer = window.setInterval(() => capture(false), frequency);
+    document.addEventListener('visibilitychange', captureWhenVisible);
+    window.addEventListener('focus', captureWhenVisible);
+    window.addEventListener('pageshow', captureWhenVisible);
+    window.addEventListener('online', captureWhenVisible);
+
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', captureWhenVisible);
+      window.removeEventListener('focus', captureWhenVisible);
+      window.removeEventListener('pageshow', captureWhenVisible);
+      window.removeEventListener('online', captureWhenVisible);
     };
   }, [enabled, entryId, intervalMs]);
 
