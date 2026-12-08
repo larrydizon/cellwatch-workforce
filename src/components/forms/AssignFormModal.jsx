@@ -14,6 +14,7 @@ export default function AssignFormModal({ open, onOpenChange, user }) {
   const [formId, setFormId] = useState('');
   const [jobId, setJobId] = useState('any');
   const [selectedEmails, setSelectedEmails] = useState([]);
+  const [assignToJob, setAssignToJob] = useState(false);
   const [dueDate, setDueDate] = useState('');
   const [notes, setNotes] = useState('');
 
@@ -37,7 +38,7 @@ export default function AssignFormModal({ open, onOpenChange, user }) {
   });
 
   useEffect(() => {
-    if (open) { setFormId(''); setJobId('any'); setSelectedEmails([]); setDueDate(''); setNotes(''); }
+    if (open) { setFormId(''); setJobId('any'); setSelectedEmails([]); setAssignToJob(false); setDueDate(''); setNotes(''); }
   }, [open]);
 
   const assignMutation = useMutation({
@@ -116,7 +117,7 @@ export default function AssignFormModal({ open, onOpenChange, user }) {
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
             <Label>Form *</Label>
-            <Select value={formId} onValueChange={(value) => { setFormId(value); setJobId('any'); setSelectedEmails([]); }}>
+            <Select value={formId} onValueChange={(value) => { setFormId(value); setJobId('any'); setSelectedEmails([]); setAssignToJob(false); }}>
               <SelectTrigger><SelectValue placeholder="Select a form..." /></SelectTrigger>
               <SelectContent>
                 {forms.map(f => <SelectItem key={f.id} value={f.id}>{f.title}</SelectItem>)}
@@ -127,7 +128,7 @@ export default function AssignFormModal({ open, onOpenChange, user }) {
           {selectedForm?.form_type === 'prestart' && (
             <div className="space-y-1.5">
               <Label>Work this pre-start applies to</Label>
-              <Select value={jobId} onValueChange={(value) => { setJobId(value); setSelectedEmails([]); }}>
+              <Select value={jobId} onValueChange={(value) => { setJobId(value); setSelectedEmails([]); setAssignToJob(false); }}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="any">Any job assigned to the employee</SelectItem>
