@@ -25,6 +25,7 @@ import useLiveNotifications from '@/hooks/useLiveNotifications';
 import { LocationConsentProvider } from '@/lib/LocationConsentContext';
 import LocationConsentNotice from '@/components/timeclock/LocationConsentNotice';
 import PresenceConsentNotice from '@/components/timeclock/PresenceConsentNotice';
+import ActiveLocationTracker from '@/components/timeclock/ActiveLocationTracker';
 import CompanyLogo from './CompanyLogo';
 import useBranding from '@/hooks/useBranding';
 import { moduleForPath, moduleStates } from '@/lib/modules';
@@ -166,6 +167,7 @@ export default function AppLayout() {
         <main className="p-4 pb-24 md:p-6 md:pb-6 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:pl-6 md:pr-6 min-h-[calc(100vh-4rem)]">
           {isAdmin && <PlanStatusBanner orgState={orgState} />}
           <LocationConsentProvider user={user}>
+            <ActiveLocationTracker user={user} orgState={orgState} gpsEnabled={modules.gps} />
             <PullToRefresh>
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
