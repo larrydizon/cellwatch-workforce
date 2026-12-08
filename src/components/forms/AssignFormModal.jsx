@@ -126,7 +126,7 @@ export default function AssignFormModal({ open, onOpenChange, user }) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Assign Form to Employees</DialogTitle>
+          <DialogTitle>Assign Form</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
@@ -153,30 +153,56 @@ export default function AssignFormModal({ open, onOpenChange, user }) {
             </div>
           )}
 
+          {selectedForm?.form_type === 'prestart' && selectedJob && (
+            <label className="flex items-start gap-3 rounded-lg border border-primary/20 bg-primary/5 p-3 cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-1 rounded"
+                checked={assignToJob}
+                onChange={(event) => { setAssignToJob(event.target.checked); setSelectedEmails([]); }}
+              />
+              <span>
+                <span className="block text-sm font-medium">Require daily for the entire job crew</span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  Every employee assigned to this job must complete this pre-start before clocking in each day.
+                </span>
+              </span>
+            </label>
+          )}
+
           <div className="space-y-1.5">
             <Label>Due Date (optional deadline)</Label>
             <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
           </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <Label>Assign to *</Label>
-              <div className="flex gap-2">
-                <button onClick={() => setSelectedEmails(eligibleUsers.map(u => u.email))} className="text-xs text-primary hover:underline">Select all</button>
-                <button onClick={() => setSelectedEmails([])} className="text-xs text-muted-foreground hover:underline">Clear</button>
+          {assignToJob ? (
+            <div className="rounded-lg border border-success/20 bg-success/5 p-3">
+              <p className="text-sm font-medium">Entire assigned crew</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {eligibleUsers.length} current crew member{eligibleUsers.length === 1 ? '' : 's'}; future employees added to this job are included automatically.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label>Assign to *</Label>
+                <div className="flex gap-2">
+                  <button onClick={() => setSelectedEmails(eligibleUsers.map(u => u.email))} className="text-xs text-primary hover:underline">Select all</button>
+                  <button onClick={() => setSelectedEmails([])} className="text-xs text-muted-foreground hover:underline">Clear</button>
+                </div>
               </div>
+              <div className="border border-border rounded-lg max-h-52 overflow-y-auto divide-y divide-border">
+                {eligibleUsers.map(u => (
+                  <label key={u.id} className="flex items-center gap-2 p-2.5 cursor-pointer hover:bg-muted/50">
+                    <input type="checkbox" checked={selectedEmails.includes(u.email)} onChange={() => toggleEmail(u.email)} className="rounded" />
+                    <span className="text-sm">{u.full_name || u.email}</span>
+                    <span className="text-xs text-muted-foreground ml-auto">{u.role || ''}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">{selectedEmails.length} selected</p>
             </div>
-            <div className="border border-border rounded-lg max-h-52 overflow-y-auto divide-y divide-border">
-              {eligibleUsers.map(u => (
-                <label key={u.id} className="flex items-center gap-2 p-2.5 cursor-pointer hover:bg-muted/50">
-                  <input type="checkbox" checked={selectedEmails.includes(u.email)} onChange={() => toggleEmail(u.email)} className="rounded" />
-                  <span className="text-sm">{u.full_name || u.email}</span>
-                  <span className="text-xs text-muted-foreground ml-auto">{u.role || ''}</span>
-                </label>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">{selectedEmails.length} selected</p>
-          </div>
+          )}
 
           <div className="space-y-1.5">
             <Label>Notes (optional)</Label>
