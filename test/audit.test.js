@@ -436,6 +436,28 @@ test('fresh submitted pre-start clears arrival reminder and records job details'
  assert.equal(result.body.submission.work_details.time_entry_id,'shift');
  assert.equal(f.data.TimeEntry[0].prestart_pending,false);
 });
+test('daily pre-start signature is linked to manual and arrival clock-ins', async()=>{
+ const manual=prestartFixture();manual.data.Organization[0].settings={capture_gps:false};
+ const form=manual.load('base44/shared/nzSafety.ts').nzSafetyForm(manual.data.FormTemplate[0]);
+ manual.data.FormSubmission=[{id:'signed-today',organization_id:'a',employee_email:'worker@a.test',form_template_id:'pre',job_id:'job',submitted_at:new Date().toISOString(),answers:readyAnswers(manual,{nz_acknowledgement:'Worker Daily Signature'}),question_snapshot:form.questions,safe_to_start:true}];
+ const clocked=await manual.invoke('timeEntryCommand',{action:'clock_in',job_id:'job'});
+ assert.equal(clocked.status,200);assert.equal(clocked.body.entry.prestart_submission_id,'signed-today');
+ assert.equal(clocked.body.entry.clock_in_signature,'Worker Daily Signature');assert.ok(clocked.body.entry.clock_in_signed_at);
+
+ const arrival=prestartFixture();arrival.data.TimeEntry=[{id:'arrival-shift',organization_id:'a',employee_email:'worker@a.test',job_id:'job',status:'active',clock_in:new Date().toISOString(),prestart_pending:true}];
+ const submitted=await arrival.invoke('submitForm',{form_template_id:'pre',job_id:'job',answers:readyAnswers(arrival,{nz_acknowledgement:'Arrival Signature'})});
+ assert.equal(submitted.status,200);assert.equal(arrival.data.TimeEntry[0].prestart_submission_id,submitted.body.submission.id);
+ assert.equal(arrival.data.TimeEntry[0].clock_in_signature,'Arrival Signature');assert.ok(arrival.data.TimeEntry[0].clock_in_signed_at);
+});
+
+test('pre-start reuse asks about new hazards and requires a fresh clock-in signature',()=>{
+ const reuse=fs.readFileSync('src/components/forms/SavedAnswers.jsx','utf8');
+ const prestart=fs.readFileSync('src/components/forms/PreStartFormModal.jsx','utf8');
+ const assigned=fs.readFileSync('src/components/forms/CompleteFormModal.jsx','utf8');
+ assert.match(reuse,/Have any new hazards or changed site conditions/);assert.match(reuse,/No — reuse yesterday/);assert.match(reuse,/Yes — update form/);
+ assert.match(prestart,/clock-in signature/);assert.match(assigned,/assignment\?\.job_id/);
+});
+
 test('unsafe pre-start is saved but cannot satisfy the clock-in requirement', async()=>{
  const f=prestartFixture();
  const result=await f.invoke('submitForm',{form_template_id:'pre',job_id:'job',answers:readyAnswers(f,{nz_ready:'No - stop and contact the supervisor'})});
