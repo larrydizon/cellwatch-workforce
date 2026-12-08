@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { MapContainer, TileLayer, Polyline, Marker, Popup, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Polyline, Marker, CircleMarker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import moment from 'moment';
@@ -23,6 +23,19 @@ function pinIcon(color, label, size = 26) {
 const START_ICON = pinIcon('#22c55e', 'S');
 const END_ICON = pinIcon('#f43f5e', 'E');
 const FOCUS_ICON = pinIcon('#38bdf8', '', 18);
+
+function FitTrail({ points }) {
+  const map = useMap();
+  const trailKey = points.map(point => `${point.latitude},${point.longitude}`).join('|');
+  useEffect(() => {
+    if (points.length > 1) {
+      map.fitBounds(points.map(point => [point.latitude, point.longitude]), { padding: [28, 28] });
+    } else if (points.length === 1) {
+      map.setView([points[0].latitude, points[0].longitude], 16);
+    }
+  }, [trailKey, map]);
+  return null;
+}
 
 function FlyTo({ point }) {
   const map = useMap();
@@ -54,6 +67,19 @@ export default function TrailMap({ points = [], focusPoint = null }) {
         {coords.length > 1 && (
           <Polyline positions={coords} pathOptions={{ color: '#38bdf8', weight: 4, opacity: 0.85 }} />
         )}
+        {points.map((point, index) => (
+          <CircleMarker
+            key={point.id || `${point.captured_at}-${index}`}
+            center={[point.latitude, point.longitude]}
+            radius={5}
+            pathOptions={{ color: '#ffffff', weight: 2, fillColor: '#2563eb', fillOpacity: 0.95 }}
+          >
+            <Popup>
+              Reading {index + 1} · {moment(point.captured_at).format('h:mm:ss A')}
+              {Number.isFinite(Number(point.accuracy)) ? ` · ±${Math.round(Number(point.accuracy))} m` : ''}
+            </Popup>
+          </CircleMarker>
+        ))}
         {coords.length > 0 && (
           <Marker position={coords[0]} icon={START_ICON}>
             <Popup>
@@ -71,6 +97,7 @@ export default function TrailMap({ points = [], focusPoint = null }) {
         {focusPoint && (
           <Marker position={[focusPoint.latitude, focusPoint.longitude]} icon={FOCUS_ICON} />
         )}
+        <FitTrail points={points} />
         <FlyTo point={focusPoint} />
       </MapContainer>
     </div>
