@@ -148,7 +148,12 @@ export default async function (req: Request): Promise<Response> {
       const remaining = await prestartRequirements(svc, organization, user.email.toLowerCase(), job);
       if (!remaining.before.some((f: any) => f.form_type === 'prestart')) {
         const active = await readAll(svc.entities.TimeEntry, {organization_id: organization.id, employee_email: user.email.toLowerCase(), job_id: job.id, status: 'active'});
-        for (const entry of active) await svc.entities.TimeEntry.update(entry.id, {prestart_pending: false});
+        const signature = String(suppliedById.get('nz_acknowledgement') || '').trim().slice(0, 300);
+        for (const entry of active) await svc.entities.TimeEntry.update(entry.id, {
+          prestart_pending: false,
+          prestart_submission_id: submission.id,
+          ...(signature ? { clock_in_signature: signature, clock_in_signed_at: submission.submitted_at } : {}),
+        });
       }
     }
     return Response.json({ submission });
