@@ -270,6 +270,29 @@ test('address lookup reports provider failures without saving a location',async(
  }finally{globalThis.fetch=originalFetch}
 });
 
+test('location tracking stores a sequence of GPS readings for one active shift',async()=>{
+ const f=fixture('worker',{
+  Employee:[{id:'employee',organization_id:'a',email:'worker@a.test',full_name:'Worker',is_active:true,location_consent:true}],
+  TimeEntry:[{id:'shift',organization_id:'a',employee_email:'worker@a.test',status:'active',clock_in:new Date().toISOString()}],
+ });
+ for(const [latitude,longitude] of [[-36.8500,174.7600],[-36.8502,174.7603],[-36.8505,174.7607]]){
+  const result=await f.invoke('locationCommand',{action:'record',entry_id:'shift',latitude,longitude,accuracy:6});
+  assert.equal(result.status,200);
+ }
+ assert.equal(f.data.LocationPoint.length,3);
+ assert.ok(f.data.LocationPoint.every(point=>point.time_entry_id==='shift'&&point.employee_email==='worker@a.test'));
+});
+
+test('GPS trail runs across the app, wakes with Chrome and renders every reading as a dot',()=>{
+ const layout=fs.readFileSync('src/components/layout/AppLayout.jsx','utf8');
+ const tracker=fs.readFileSync('src/components/timeclock/ActiveLocationTracker.jsx','utf8');
+ const hook=fs.readFileSync('src/hooks/useLocationTrail.js','utf8');
+ const map=fs.readFileSync('src/components/location/TrailMap.jsx','utf8');
+ assert.match(layout,/ActiveLocationTracker/);assert.match(tracker,/tracking_interval_ms/);
+ assert.match(hook,/visibilitychange/);assert.match(hook,/addEventListener\('focus'/);assert.match(hook,/Math\.max\(5000/);
+ assert.match(map,/CircleMarker/);assert.match(map,/Reading \{index \+ 1\}/);assert.match(map,/fitBounds/);
+});
+
 test('open breaks pause effective shift duration',()=>{
  const f=fixture();const {elapsedHours}=f.load('base44/shared/shiftLimits.ts');
  assert.equal(elapsedHours({clock_in:'2026-01-01T00:00:00Z',break_minutes:30,break_start:'2026-01-01T08:00:00Z'},new Date('2026-01-01T09:00:00Z')),7.5);
