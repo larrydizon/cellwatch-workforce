@@ -4,24 +4,60 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 
 export default function SavedAnswers({ form, jobId, onUse, onClear }) {
-  const [confirmed, setConfirmed] = useState(false);
+  const [hazardAnswer, setHazardAnswer] = useState('');
   const prestart = form?.form_type === 'prestart';
-  const {data, isLoading, isError} = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['saved-form-answers', form?.id, jobId],
-    queryFn: async () => (await base44.functions.invoke('submitForm', {action: 'saved_answers', form_template_id: form.id, job_id: jobId || undefined})).data,
+    queryFn: async () => (await base44.functions.invoke('submitForm', {
+      action: 'saved_answers',
+      form_template_id: form.id,
+      job_id: jobId || undefined,
+    })).data,
     enabled: !!form?.id && (!prestart || !!jobId),
     staleTime: 0,
   });
-  if (isLoading) return <p role="status" className="text-xs text-muted-foreground">Checking saved answers…</p>;
-  if (isError) return <p role="alert" className="text-xs text-destructive">Saved answers could not be loaded. You can still fill out the form below.</p>;
+
+  if (isLoading) return <p role="status" className="text-xs text-muted-foreground">Checking yesterday’s form…</p>;
+  if (isError) return <p role="alert" className="text-xs text-destructive">Yesterday’s answers could not be loaded. Complete today’s form below.</p>;
   if (!data?.saved) return <p className="text-xs text-muted-foreground">{prestart ? 'No matching pre-start from yesterday for this job. Complete today’s form below.' : 'Your answers will be saved for quick filling next time.'}</p>;
-  return <div className="rounded-lg border bg-muted/40 p-3 space-y-2">
-    <p className="font-medium text-sm">Quick fill from {prestart ? 'yesterday' : 'your last saved form'}</p>
-    {prestart && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed}
-      onChange={e => {setConfirmed(e.target.checked); if (!e.target.checked) onClear();}} />
-      I have checked this job site today and there are no new hazards.</label>}
-    <Button type="button" variant="outline" disabled={prestart && !confirmed}
-      onClick={() => onUse(data.saved, prestart && confirmed)}>Use saved answers</Button>
-    <p className="text-xs text-muted-foreground">Review and change anything that differs today. Signatures and dates must be completed again. Submit to save a new record.</p>
-  </div>;
+
+  if (!prestart) {
+    return (
+      <div className="rounded-lg border bg-muted/40 p-3 space-y-2">
+        <p className="font-medium text-sm">Use your last saved answers?</p>
+        <Button type="button" variant="outline" onClick={() => onUse(data.saved, false)}>Use saved answers</Button>
+        <p className="text-xs text-muted-foreground">Review the answers and complete a new signature before submitting.</p>
+      </div>
+    );
+  }
+
+  const choose = (answer) => {
+    setHazardAnswer(answer);
+    if (answer === 'no') onUse(data.saved, true);
+    else onClear();
+  };
+
+  return (
+    <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 space-y-3 dark:border-amber-900 dark:bg-amber-950/20">
+      <div>
+        <p className="font-medium text-sm">Yesterday’s pre-start is available</p>
+        <p className="mt-1 text-sm">Have any new hazards or changed site conditions been identified today?</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button type="button" variant={hazardAnswer === 'no' ? 'default' : 'outline'} onClick={() => choose('no')}>
+          No — reuse yesterday
+        </Button>
+        <Button type="button" variant={hazardAnswer === 'yes' ? 'destructive' : 'outline'} onClick={() => choose('yes')}>
+          Yes — update form
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {hazardAnswer === 'no'
+          ? 'Yesterday’s work details, hazards and controls are loaded. Complete today’s safety confirmations and sign again.'
+          : hazardAnswer === 'yes'
+            ? 'Complete today’s form with the new hazards and controls, then sign.'
+            : 'Choose an answer before continuing.'}
+      </p>
+    </div>
+  );
 }
