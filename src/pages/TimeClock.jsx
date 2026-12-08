@@ -201,6 +201,7 @@ export default function TimeClock() {
       queryClient.invalidateQueries({ queryKey: ['active-time-entry'] });
       queryClient.invalidateQueries({ queryKey: ['my-active-entry'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-time-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-pending-timesheets'] });
       queryClient.invalidateQueries({ queryKey: ['today-entries'] });
       queryClient.invalidateQueries({ queryKey: ['my-timesheets'] });
       queryClient.invalidateQueries({ queryKey: ['workforce-calendar'] });
@@ -224,6 +225,7 @@ export default function TimeClock() {
       queryClient.invalidateQueries({ queryKey: ['active-time-entry'] });
       queryClient.invalidateQueries({ queryKey: ['my-active-entry'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-time-entries'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-pending-timesheets'] });
       queryClient.invalidateQueries({ queryKey: ['today-entries'] });
       queryClient.invalidateQueries({ queryKey: ['my-timesheets'] });
       queryClient.invalidateQueries({ queryKey: ['workforce-calendar'] });
