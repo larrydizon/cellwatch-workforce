@@ -106,12 +106,12 @@ export default function Settings() {
           <Toggle
             settingKey="capture_gps"
             label="GPS clock-in enforcement"
-            hint="Every employee records a location when clocking in. If their device GPS fails, they enter their location manually."
+            hint="Every employee records a fresh device location at clock-in. While clocked in, the app records trail points at the interval below when Chrome is open and location permission is allowed."
           />
           <div className="flex items-start justify-between gap-4">
             <div>
               <Label>Live location update interval</Label>
-              <p className="text-xs text-muted-foreground mt-0.5">How often to refresh GPS while clocked in</p>
+              <p className="text-xs text-muted-foreground mt-0.5">How often to save a trail dot while clocked in; reopening or returning to Chrome captures one immediately</p>
             </div>
             <Select
               value={String(settings.tracking_interval_ms ?? 0)}
