@@ -32,6 +32,8 @@ export default function Dashboard() {
     queryKey: ['dashboard-time-entries'],
     queryFn: () => base44.entities.TimeEntry.list('-created_date', 50),
     enabled: showAdminView,
+    refetchOnMount: 'always',
+    refetchInterval: showAdminView ? 15000 : false,
   });
 
   const { data: allJobs = [] } = useQuery({
