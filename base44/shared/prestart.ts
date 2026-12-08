@@ -13,16 +13,19 @@ export function previousDay(now: Date, timezone: string) {
  return new Date(new Date(today + 'T12:00:00Z').getTime() - 86400000).toISOString().slice(0,10);
 }
 export async function prestartRequirements(svc: any, org: any, email: string, job: any, now = new Date()) {
- const assignments = await readAll(svc.entities.FormAssignment, {organization_id: org.id, employee_email: email});
+ const normalizedEmail = String(email || '').trim().toLowerCase();
+ const assignments = await readAll(svc.entities.FormAssignment, {organization_id: org.id});
  const templates = (await readAll(svc.entities.FormTemplate, {organization_id: org.id})).map(nzSafetyForm);
- // A pre-start is a clock-in gate only when an administrator explicitly
- // assigned it to this employee. Job-specific assignments apply only to that
- // selected job. A general assignment applies only when the selected work is
- // actually assigned to this employee.
+ // A person assignment follows that employee. A job assignment is a persistent
+ // daily rule for every employee assigned to the selected job.
  const assignedToJob = (job?.assigned_workers || []).some(
-  (worker: any) => String(worker).trim().toLowerCase() === email);
- const applicableAssignments = assignments.filter((a: any) =>
-  a.job_id ? a.job_id === job?.id : assignedToJob);
+  (worker: any) => String(worker).trim().toLowerCase() === normalizedEmail);
+ const applicableAssignments = assignments.filter((assignment: any) => {
+  const jobScope = assignment.assignment_scope === 'job' || !String(assignment.employee_email || '').trim();
+  if (jobScope) return assignedToJob && !!job?.id && assignment.job_id === job.id;
+  if (String(assignment.employee_email || '').trim().toLowerCase() !== normalizedEmail) return false;
+  return assignment.job_id ? assignment.job_id === job?.id : assignedToJob;
+ });
  const assigned = new Set(applicableAssignments.map((a: any) => a.form_template_id));
  const prestarts = templates.filter((f: any) =>
   f.is_active !== false && f.form_type === 'prestart' && assigned.has(f.id));
