@@ -17,7 +17,7 @@ export default function CompleteFormModal({ form, assignment, open, onOpenChange
   const [answers, setAnswers] = useState({});
   const [reuse, setReuse] = useState(null);
   const questions = form?.questions || [];
-  const visibleQuestions = reuse
+  const visibleQuestions = reuse && form?.form_type === 'prestart'
     ? questions.filter(question => question.fresh || question.type === 'signature')
     : questions;
 
@@ -83,7 +83,7 @@ export default function CompleteFormModal({ form, assignment, open, onOpenChange
         <SavedAnswers key={form.id} form={form} jobId={assignment?.job_id}
           onUse={(saved, confirmed) => {setAnswers(Object.fromEntries(saved.answers.map(a => [a.question_id,a.answer])));setReuse({id:saved.id,confirmed});}}
           onClear={() => {setAnswers({});setReuse(null);}} />
-        {reuse && (
+        {reuse && form?.form_type === 'prestart' && (
           <p className="rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
             Yesterday’s details are loaded. Complete today’s confirmations and clock-in signature below.
           </p>
