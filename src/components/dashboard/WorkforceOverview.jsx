@@ -20,6 +20,7 @@ export default function WorkforceOverview({
   calendarMembers = [],
   widgetSettings = {},
 }) {
+  const dashboardWidgets = /** @type {any} */ (widgetSettings || {});
   const activeWorkers = uniqueActiveEntries(allTimeEntries);
   const todayKey = moment().format('YYYY-MM-DD');
   const todayJobsById = new Map(
@@ -49,9 +50,9 @@ export default function WorkforceOverview({
         <StatCard title="Total Jobs" value={allJobs.length} icon={Briefcase} color="purple" subtitle="All time" />
       </div>
 
-      {(widgetSettings.custom || []).length > 0 && (
+      {(dashboardWidgets.custom || []).length > 0 && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {widgetSettings.custom.map((widget) => {
+          {dashboardWidgets.custom.map((widget) => {
             const safeUrl = /^https?:\/\//i.test(widget.url || '') ? widget.url : '';
             return (
               <div key={widget.id} className="rounded-lg border border-border bg-card p-5">
