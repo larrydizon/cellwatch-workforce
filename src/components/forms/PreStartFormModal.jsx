@@ -29,6 +29,9 @@ export default function PreStartFormModal({
 
   const currentForm = formQueue[formIndex];
   const questions = currentForm?.questions || [];
+  const visibleQuestions = reuse
+    ? questions.filter(question => question.fresh || question.type === 'signature')
+    : questions;
 
   const submitMutation = useMutation({
     mutationFn: submitFormResponse,
@@ -121,8 +124,14 @@ export default function PreStartFormModal({
           </div>
         )}
 
+        {reuse && (
+          <p className="rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
+            Yesterday’s details are loaded. Complete today’s confirmations and clock-in signature below.
+          </p>
+        )}
+
         <div className="space-y-6 py-2">
-          {questions.map((q, i) => (
+          {visibleQuestions.map((q, i) => (
             <div key={q.id} className="space-y-2">
               <label className="text-sm font-medium">
                 {i + 1}. {q.label}
