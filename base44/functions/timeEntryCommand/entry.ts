@@ -1,4 +1,4 @@
-import { prestartRequirements, validArrival } from '../../shared/prestart.ts';
+import { prestartRequirements, validArrival, workDay } from '../../shared/prestart.ts';
 import { requireMembership } from '../../shared/membership.ts';
 import { closeTimeEntry } from '../../shared/timeCalculation.ts';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.64';
@@ -36,6 +36,11 @@ function coordinates(body: any, prefix: 'clock_in' | 'clock_out') {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return {};
   if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return {};
   return { [`${prefix}_lat`]: lat, [`${prefix}_lng`]: lng };
+}
+
+function prestartSignature(submission: any): string {
+  const answer = (submission?.answers || []).find((item: any) => item.question_id === 'nz_acknowledgement');
+  return String(answer?.answer || '').trim().slice(0, 300);
 }
 
 export default async function (req: Request): Promise<Response> {
@@ -148,6 +153,23 @@ export default async function (req: Request): Promise<Response> {
       const blockers = arrival ? requirements.before.filter((f: any) => f.form_type !== 'prestart') : requirements.before;
       if (blockers.length) return fail(blockers.length + ' required form(s) must be completed before clocking in', 409);
 
+      let signedPrestart: any = null;
+      if (!arrival && requirements.prestarts.length) {
+        const recent = listItems(await svc.entities.FormSubmission.filter({
+          organization_id: organization.id,
+          employee_email: employeeEmail,
+          job_id: job.id,
+          form_template_id: { $in: requirements.prestarts.map((form: any) => form.id) },
+          submitted_at: { $gte: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString() },
+        }, { sort: '-submitted_at', limit: 100 }));
+        const today = workDay(new Date(), organization.timezone || 'Pacific/Auckland');
+        signedPrestart = recent.find((submission: any) =>
+          submission.safe_to_start === true &&
+          workDay(submission.submitted_at, organization.timezone || 'Pacific/Auckland') === today &&
+          prestartSignature(submission));
+      }
+
+      const signature = prestartSignature(signedPrestart);
       const entry = await svc.entities.TimeEntry.create({
         organization_id: user.organization_id,
         employee_email: employeeEmail,
@@ -156,6 +178,11 @@ export default async function (req: Request): Promise<Response> {
         status: 'active',
         clock_in_source: arrival ? 'arrival' : 'manual',
         prestart_pending: arrival && requirements.before.some((f: any) => f.form_type === 'prestart'),
+        ...(signedPrestart ? {
+          prestart_submission_id: signedPrestart.id,
+          clock_in_signature: signature,
+          clock_in_signed_at: signedPrestart.submitted_at,
+        } : {}),
         ...(job ? { job_id: job.id, job_title: job.title } : {}),
         ...(clockInPoint.clock_in_lat === undefined ? {} : {
           ...clockInPoint,
