@@ -88,7 +88,7 @@ export const NZ_SAFETY = {
     },
     {
       "id": "nz_acknowledgement",
-      "label": "Today's acknowledgement: I have reviewed these answers and controls with the relevant people and will stop and seek help if conditions become unsafe.",
+      "label": "Today's clock-in signature: I have reviewed these answers and controls with the relevant people and will stop and seek help if conditions become unsafe.",
       "type": "signature",
       "fresh": true,
       "required": true,
