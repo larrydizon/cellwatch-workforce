@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clock, Briefcase, AlertTriangle, CheckCircle2, FileText } from 'lucide-react';
+import { Clock, Briefcase, AlertTriangle, CheckCircle2, FileText, ExternalLink } from 'lucide-react';
 import moment from 'moment';
 import StatCard from '@/components/dashboard/StatCard';
 import ActiveWorkersList from '@/components/dashboard/ActiveWorkersList';
@@ -8,6 +8,7 @@ import WorkforceCalendar from '@/components/calendar/WorkforceCalendar';
 import LiveFieldMap from '@/components/dashboard/LiveFieldMap';
 import ForceClockOut from '@/components/dashboard/ForceClockOut';
 import { uniqueActiveEntries } from '@/lib/activeEntries';
+import { widgetIsVisible } from '@/components/dashboard/DashboardWidgetManager';
 
 // The workforce side of the admin home: who is on site, what is scheduled today,
 // the live map and the manual clock-out controls.
@@ -17,6 +18,7 @@ export default function WorkforceOverview({
   allJobs = [],
   pendingTimesheets = [],
   calendarMembers = [],
+  widgetSettings = {},
 }) {
   const activeWorkers = uniqueActiveEntries(allTimeEntries);
   const todayKey = moment().format('YYYY-MM-DD');
@@ -47,8 +49,30 @@ export default function WorkforceOverview({
         <StatCard title="Total Jobs" value={allJobs.length} icon={Briefcase} color="purple" subtitle="All time" />
       </div>
 
+      {(widgetSettings.custom || []).length > 0 && (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {widgetSettings.custom.map((widget) => {
+            const safeUrl = /^https?:\/\//i.test(widget.url || '') ? widget.url : '';
+            return (
+              <div key={widget.id} className="rounded-lg border border-border bg-card p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="font-semibold">{widget.title}</h2>
+                  {safeUrl && (
+                    <a href={safeUrl} target="_blank" rel="noreferrer" className="text-primary" title="Open link">
+                      <ExternalLink className="h-4 w-4" />
+                    </a>
+                  )}
+                </div>
+                <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{widget.content}</p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {(widgetIsVisible(widgetSettings, 'active_workers') || widgetIsVisible(widgetSettings, 'todays_work')) && (
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="bg-card rounded-lg border border-border">
+        {widgetIsVisible(widgetSettings, 'active_workers') && <div className="bg-card rounded-lg border border-border">
           <div className="p-5 border-b border-border flex items-center justify-between">
             <h2 className="font-semibold">Active Workers</h2>
             <span className="text-xs bg-success/10 text-success px-2 py-1 rounded-full font-medium">
@@ -58,9 +82,9 @@ export default function WorkforceOverview({
           <div className="p-4">
             <ActiveWorkersList timeEntries={activeWorkers} />
           </div>
-        </div>
+        </div>}
 
-        <div className="bg-card rounded-lg border border-border">
+        {widgetIsVisible(widgetSettings, 'todays_work') && <div className="bg-card rounded-lg border border-border">
           <div className="p-5 border-b border-border flex items-center justify-between">
             <h2 className="font-semibold">Today's Work</h2>
             <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded-full font-medium">
@@ -70,10 +94,11 @@ export default function WorkforceOverview({
           <div className="p-4">
             <TodayJobsList jobs={todayJobs} timeEntries={unassignedActive} />
           </div>
-        </div>
+        </div>}
       </div>
+      )}
 
-      <div className="bg-card rounded-lg border border-border">
+      {widgetIsVisible(widgetSettings, 'live_map') && <div className="bg-card rounded-lg border border-border">
         <div className="p-5 border-b border-border flex items-center justify-between">
           <h2 className="font-semibold">Live Field Map</h2>
           <span className="text-xs bg-success/10 text-success px-2 py-1 rounded-full font-medium flex items-center gap-1">
@@ -84,9 +109,9 @@ export default function WorkforceOverview({
         <div className="p-4">
           <LiveFieldMap timeEntries={activeWorkers} />
         </div>
-      </div>
+      </div>}
 
-      <div className="bg-card rounded-lg border border-border">
+      {widgetIsVisible(widgetSettings, 'force_clockout') && <div className="bg-card rounded-lg border border-border">
         <div className="p-5 border-b border-border flex items-center justify-between">
           <h2 className="font-semibold">Force Clock-Out</h2>
           <span className="text-xs bg-destructive/10 text-destructive px-2 py-1 rounded-full font-medium">
@@ -96,16 +121,16 @@ export default function WorkforceOverview({
         <div className="p-4">
           <ForceClockOut timeEntries={activeWorkers} />
         </div>
-      </div>
+      </div>}
 
-      <div className="rounded-xl border border-border bg-card p-5">
+      {widgetIsVisible(widgetSettings, 'workforce_calendar') && <div className="rounded-xl border border-border bg-card p-5">
         <WorkforceCalendar
           user={user}
           members={calendarMembers}
           jobs={allJobs}
           title="Company Schedule & Clock-ins"
         />
-      </div>
+      </div>}
     </div>
   );
 }
