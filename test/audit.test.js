@@ -493,7 +493,7 @@ test('admins can show, hide and create dashboard widgets',()=>{
  assert.match(manager,/dashboard_widgets/);
  assert.match(manager,/Create a custom widget/);
  assert.match(overview,/widgetIsVisible/);
- assert.match(overview,/widgetSettings\.custom/);
+ assert.match(overview,/dashboardWidgets\.custom/);
 });
 
 test('no assigned pre-start means no form gate before clock-in', async()=>{
