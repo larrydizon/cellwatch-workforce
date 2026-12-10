@@ -335,6 +335,24 @@ test('sensitive writes require an editor and workers can read their assigned for
 
 
 
+test('first sign-in invite claim is idempotent when Base44 already attached the employee', async()=>{
+ const f=fixture('worker');
+ const result=await f.invoke('organizationCommand',{action:'claim_invite'});
+ assert.equal(result.status,200);
+ assert.equal(result.body.organization.id,'a');
+ assert.equal(result.body.already_member,true);
+});
+
+test('login opens the MFA enrollment flow instead of surfacing a first-login conflict',()=>{
+ const login=fs.readFileSync('src/pages/Login.jsx','utf8');
+ const register=fs.readFileSync('src/pages/Register.jsx','utf8');
+ assert.match(login,/loginWithMfa/);
+ assert.match(login,/mfa_session_token/);
+ assert.match(login,/MfaFlow/);
+ assert.doesNotMatch(login,/loginViaEmailPassword/);
+ assert.match(register,/employee invitation already exists/);
+});
+
 test('invitation uses runtime users API once and reports accepted sending', async () => {
  const f=fixture();const sent=[];
  f.client.users={inviteUser:async(email,role)=>sent.push({email,role})};
