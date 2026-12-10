@@ -35,7 +35,12 @@ export default function Register() {
       await base44.auth.register({ email, password });
       setShowOtp(true);
     } catch (err) {
-      setError(err.message || "Registration failed");
+      const status = err?.status || err?.response?.status;
+      if (status === 409 || /already|exists|conflict/i.test(err?.message || '')) {
+        setError('An account or employee invitation already exists for this email. Use Log in, or Forgot password to create a new password.');
+      } else {
+        setError(err?.message || "Registration failed");
+      }
     } finally {
       setLoading(false);
     }
