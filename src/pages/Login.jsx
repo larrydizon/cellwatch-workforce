@@ -11,12 +11,17 @@ import MicrosoftIcon from "@/components/MicrosoftIcon";
 import FacebookIcon from "@/components/FacebookIcon";
 import AppleIcon from "@/components/AppleIcon";
 import { safeReturnTo } from "@/lib/authReturnTo";
+import MfaFlow from "@/components/MfaFlow";
+import { MfaScreen } from "@/components/MfaParts";
+import { loginWithMfa } from "@/lib/authMfa";
+import { signInWithProvider } from "@/lib/authMfaFlow";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [mfaChallenge, setMfaChallenge] = useState(null);
   // Post-login destination (e.g. the MCP OAuth consent page sends users here
   // with returnTo so the grant flow can resume). Same-origin paths only.
   const returnTo = safeReturnTo();
@@ -26,8 +31,16 @@ export default function Login() {
     setError("");
     setLoading(true);
     try {
-      await base44.auth.loginViaEmailPassword(email, password);
-      window.location.href = returnTo;
+      const result = await loginWithMfa(email.trim(), password);
+      if (result?.access_token) {
+        window.location.href = returnTo;
+        return;
+      }
+      if (result?.mfa_session_token) {
+        setMfaChallenge(result);
+        return;
+      }
+      throw new Error('Sign-in did not complete. Please try again.');
     } catch (err) {
       setError(err.message || "Invalid email or password");
     } finally {
@@ -35,9 +48,22 @@ export default function Login() {
     }
   };
 
-  const handleProvider = (provider) => {
-    base44.auth.loginWithProvider(provider, returnTo);
+  const handleProvider = async (provider) => {
+    setError('');
+    try {
+      await signInWithProvider(provider, returnTo);
+    } catch (err) {
+      setError(err?.message || 'Unable to start sign-in');
+    }
   };
+
+  if (mfaChallenge) {
+    return (
+      <MfaScreen>
+        <MfaFlow challenge={mfaChallenge} returnTo={returnTo} />
+      </MfaScreen>
+    );
+  }
 
   return (
     <AuthLayout
