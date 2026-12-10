@@ -59,7 +59,7 @@ export default function Login() {
   if (mfaChallenge) {
     return (
       <MfaScreen>
-        <MfaFlow challenge={mfaChallenge} returnTo={returnTo} />
+        <MfaFlow challenge={mfaChallenge} returnTo={returnTo} onManage={undefined} />
       </MfaScreen>
     );
   }
