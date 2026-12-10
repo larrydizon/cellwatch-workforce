@@ -63,7 +63,17 @@ export default async function (req: Request): Promise<Response> {
     const svc = base44.asServiceRole;
 
     if (body.action === 'claim_invite') {
-      if (user.organization_id) return Response.json({ error: 'User already has a workspace' }, { status: 409 });
+      // Invitation acceptance and the platform login callback can race. If the
+      // account is already attached to its verified workspace, claiming again
+      // is a successful no-op rather than a 409 shown on first sign-in.
+      if (user.organization_id) {
+        const existing: any = await requireMembership(svc, user);
+        return Response.json({
+          organization: { id: existing.id, name: existing.name },
+          invite: null,
+          already_member: true,
+        });
+      }
       const email = String(user.email).toLowerCase();
       const organization: any = await findInvitedOrganization(svc, email);
       // No invitation anywhere: this is a genuine new subscriber, and the
